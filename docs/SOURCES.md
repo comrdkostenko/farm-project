@@ -6,7 +6,7 @@
 ## Используется
 | Ресурс | Что это | Лицензия | Где используется | Ссылка |
 |---|---|---|---|---|
-| Phaser 3.60.0 | игровой движок | MIT | `index.html` (CDN jsDelivr) | https://phaser.io |
+| Phaser 3.60.0 | игровой движок | MIT | `lib/phaser.min.js` (локальная копия из npm-пакета `phaser@3.60.0`, лицензия — `lib/phaser.LICENSE.md`), подключается в `index.html` | https://phaser.io |
 | Blender 5.3 (или модуль `bpy` из PyPI) | инструмент: модели и рендер спрайтов | GPL (только программа; отрендеренные картинки принадлежат автору, ограничений нет) | `art/blender/*.py` → `assets/` | https://www.blender.org |
 
 ## На рассмотрении
