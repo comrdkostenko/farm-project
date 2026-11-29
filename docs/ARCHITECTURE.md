@@ -44,6 +44,8 @@ src/
   systems/         — farming.js, economy.js, time.js, character.js
   render/          — textures.js, board.js, overlays.js
   ui/              — hud.js, toolbar.js, modals/*.js
+assets/            — готовые спрайты PNG (рендер из Blender)
+art/blender/       — Python-скрипты моделей и рендера (исходники графики)
 docs/
 ```
 Важно: ES-модули не работают при открытии файла двойным кликом (`file://`). Запуск — через GitHub Pages или локальный сервер (например, расширение Live Server в VS Code).
