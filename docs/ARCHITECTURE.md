@@ -16,6 +16,13 @@
 | `open*Modal()` | Окна Seed Shop, Market, покупки надела |
 | `renderBoard()` | Обновление текстур всех клеток по их состоянию |
 
+### 2.5D-спрайты
+- Исходники: `art/blender/*.py` (одна модель = один скрипт, общие камера/свет/материалы — `iso_common.py`).
+- Скрипт рендерит `assets/<ключ_текстуры>.png` и пересобирает `assets/sprites.js`: `window.SPRITES[ключ] = { src (base64), w, h, originX, originY, scale }`. Список спрайтов и их якорей — `art/blender/sprites.txt`.
+- base64 нужен, чтобы игра работала через `file://` (Phaser грузит PNG через XHR, а это блокируется для локальных файлов).
+- `index.html` подключает `assets/sprites.js` до основного скрипта; `loadSprites()` декодирует картинки, и только потом создаётся `Phaser.Game`. В `preload()` спрайт добавляется `textures.addImage(ключ)`, иначе текстура рисуется кодом, как раньше.
+- Спрайт рендерится ×2 и выводится с `scale: 0.5` — чётко при зуме.
+
 ### Камеры
 - `mainCam` (= `cameras.main`) показывает `worldGroup`, игнорирует `uiGroup`. Перемещение и зум.
 - `uiCam` показывает `uiGroup`, игнорирует `worldGroup`. Не двигается.

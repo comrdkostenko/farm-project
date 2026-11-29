@@ -6,6 +6,8 @@
     <title>Isometric Farm Prototype - Cadastral & Parcel Edition</title>
     <!-- Phaser 3 CDN -->
     <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+    <!-- 2.5D-спрайты из Blender (base64), см. art/blender/ и docs/ART.md -->
+    <script src="assets/sprites.js"></script>
     <style>
         body {
             margin: 0;
@@ -40,7 +42,23 @@
         scene: { preload: preload, create: create, update: update }
     };
 
-    const game = new Phaser.Game(config);
+    // Спрайты из assets/sprites.js декодируем до старта Phaser:
+    // тогда в preload() их можно добавить синхронно через textures.addImage.
+    // Если файла нет или картинка не загрузилась — остаётся текстура, нарисованная кодом.
+    const SPRITES = window.SPRITES || {};
+    const spriteImages = {};
+
+    function loadSprites() {
+        return Promise.all(Object.entries(SPRITES).map(([key, s]) => new Promise(resolve => {
+            const img = new Image();
+            img.onload = () => { spriteImages[key] = img; resolve(); };
+            img.onerror = () => resolve();
+            img.src = s.src;
+        })));
+    }
+
+    let game;
+    loadSprites().then(() => { game = new Phaser.Game(config); });
 
     const gridConfig = {
         width: 40,
@@ -198,7 +216,9 @@
         generateTexture(this, 'biome_forest', drawForestTile());
 
         BUILDINGS.forEach(b => {
-            generateTexture(this, 'building_' + b.id, drawBuilding2x2(b.wall, b.wallSide, b.roof), BUILD_CANVAS_W, BUILD_CANVAS_H);
+            const key = 'building_' + b.id;
+            if (spriteImages[key]) this.textures.addImage(key, spriteImages[key]);
+            else generateTexture(this, key, drawBuilding2x2(b.wall, b.wallSide, b.roof), BUILD_CANVAS_W, BUILD_CANVAS_H);
         });
 
         generateCropTextures(this);
@@ -257,8 +277,11 @@
             const worldX = topCx;
             const worldY = topCy + gridConfig.tileHeight;
 
+            // Спрайт из Blender несёт свой якорь и масштаб (рендер ×2), рисованная текстура — общие
+            const spr = spriteImages['building_' + b.id] ? SPRITES['building_' + b.id] : null;
             const buildingSprite = scene.add.sprite(worldX, worldY, 'building_' + b.id)
-                .setOrigin(0.5, BUILD_ORIGIN_Y)
+                .setOrigin(spr ? spr.originX : 0.5, spr ? spr.originY : BUILD_ORIGIN_Y)
+                .setScale(spr ? spr.scale : 1)
                 .setInteractive({ useHandCursor: true })
                 .setDepth(b.x1 + b.y1 + 0.5);
 
