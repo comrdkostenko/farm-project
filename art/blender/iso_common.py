@@ -193,13 +193,39 @@ def setup_camera(footprint_w, footprint_h, canvas_h_px):
     # Сдвиг кадра: центр основания → на нужную высоту холста
     anchor_y_px = canvas_h_px - (footprint_w + footprint_h) * TILE_PX // 8
     target_v = 1 - anchor_y_px / canvas_h_px  # world_to_camera_view: 0 внизу, 1 вверху
-    for _ in range(4):
+    # Положение точки в кадре линейно зависит от shift_y: два замера → точное решение
+    def v_at(shift):
+        cam_data.shift_y = shift
         bpy.context.view_layer.update()
-        v = world_to_camera_view(scene, cam, Vector((0, 0, 0))).y
-        # сдвиг задаётся в долях большей стороны кадра
-        ref = max(scene.render.resolution_x, scene.render.resolution_y)
-        cam_data.shift_y += (v - target_v) * scene.render.resolution_y / ref
+        return world_to_camera_view(scene, cam, Vector((0, 0, 0))).y
+    v0, v1 = v_at(0.0), v_at(0.1)
+    cam_data.shift_y = (target_v - v0) / ((v1 - v0) / 0.1)
+    bpy.context.view_layer.update()
     return canvas_w, canvas_h_px, (canvas_w // 2, anchor_y_px)
+
+
+def check_footprint(footprint_w, footprint_h, canvas_h_px, anchor, tolerance_px=0.5):
+    """Проверка договора: углы основания w×h попадают точно в углы ромба клеток игры.
+
+    Сравнивает проекцию камеры Blender с формулой игры
+    (экран: dx = (x - y) * 32, dy = (x + y) * 16 от якоря). Печатает отклонение
+    в px игры и падает, если оно больше tolerance_px.
+    """
+    scene = bpy.context.scene
+    bpy.context.view_layer.update()
+    canvas_w = (footprint_w + footprint_h) * TILE_PX // 2
+    hw, hh = footprint_w / 2, footprint_h / 2
+    worst = 0.0
+    for gx, gy in [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)]:
+        # клетка игры (gx, gy) → Blender (X = gx, Y = -gy)
+        v = world_to_camera_view(scene, scene.camera, Vector((gx, -gy, 0)))
+        px, py = v.x * canvas_w, (1 - v.y) * canvas_h_px
+        ex = anchor[0] + (gx - gy) * TILE_PX / 2
+        ey = anchor[1] + (gx + gy) * TILE_PX / 4
+        worst = max(worst, abs(px - ex), abs(py - ey))
+    print(f'Основание {footprint_w}×{footprint_h}: макс. отклонение углов {worst:.3f} px игры')
+    assert worst <= tolerance_px, 'Камера не совпадает с сеткой игры'
+    return worst
 
 
 def render(sprite_id, canvas_w, canvas_h, anchor):

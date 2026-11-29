@@ -15,3 +15,6 @@ dist/
 # Временное
 *.tmp
 *.bak
+# Кэш Python (скрипты Blender)
+__pycache__/
+*.pyc

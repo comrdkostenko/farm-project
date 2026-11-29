@@ -25,10 +25,50 @@ SACK = '#c9a66b'
 CRATE = '#a0703c'
 
 
-def build():
-    # Каменный цоколь почти на всё основание 2×2
-    iso.box('plinth', -0.92, 0.92, -0.92, 0.92, 0.0, 0.08, STONE)
+# Дом строится в «своих» координатах (пол на z = 0.08) и масштабируется классом
+# Scaled: так размер дома меняется одной константой HOUSE_SCALE, а пропорции
+# фасада, окон и крыши сохраняются.
+PLINTH_TOP = 0.06
+HOUSE_SCALE = 1.15
+HOUSE_SHIFT_Y = -0.06   # чтобы свес крыши сзади не вылезал за основание
 
+
+class Scaled:
+    def __init__(self, s, dy, z_from, z_to):
+        self.s, self.dy, self.z_from, self.z_to = s, dy, z_from, z_to
+
+    def x(self, v):
+        return v * self.s
+
+    def y(self, v):
+        return v * self.s + self.dy
+
+    def z(self, v):
+        return self.z_to + (v - self.z_from) * self.s
+
+    def p(self, pt):
+        return (self.x(pt[0]), self.y(pt[1]), self.z(pt[2]))
+
+    def box(self, name, x0, x1, y0, y1, z0, z1, c):
+        return iso.box(name, self.x(x0), self.x(x1), self.y(y0), self.y(y1), self.z(z0), self.z(z1), c)
+
+    def quad(self, name, pts, c):
+        return iso.quad(name, [self.p(pt) for pt in pts], c)
+
+    def prism_y(self, name, y0, y1, profile, c):
+        return iso.prism_y(name, self.y(y0), self.y(y1),
+                           [(self.x(px), self.z(pz)) for px, pz in profile], c)
+
+
+def build():
+    # Каменная площадка — ровно основание 2×2 клетки: x, y от -1 до 1
+    iso.box('plinth', -1.0, 1.0, -1.0, 1.0, 0.0, PLINTH_TOP, STONE)
+    build_house(Scaled(HOUSE_SCALE, HOUSE_SHIFT_Y, 0.08, PLINTH_TOP))
+    build_props()
+
+
+def build_house(iso):
+    """Дом в собственных координатах; iso здесь — масштабирующая обёртка Scaled."""
     # Дом: пятиугольное сечение, конёк вдоль Y — фронтон с входом смотрит на -Y
     # (левая освещённая грань на экране), длинная стена под скатом — на +X
     x0, x1 = -0.64, 0.64
@@ -80,15 +120,19 @@ def build():
         iso.box(f'side_window_frame_{i}', x1, x1 + 0.02, ya, yb, 0.36, 0.72, CREAM)
         iso.box(f'side_window_{i}', x1, x1 + 0.03, ya + 0.04, yb - 0.04, 0.4, 0.68, GLASS)
 
+
+
+def build_props():
+    """Мешки и ящик перед фасадом — в координатах основания, без масштаба дома."""
     # Мешки с семенами у витрины
-    iso.lowpoly_blob('sack_1', -0.78, -0.74, 0.2, 0.13, 0.11, 0.14, SACK)
-    iso.lowpoly_blob('sack_2', -0.54, -0.78, 0.18, 0.12, 0.1, 0.12, SACK)
-    iso.lowpoly_blob('sack_3', -0.78, -0.56, 0.33, 0.1, 0.09, 0.1, '#b8925a')
+    iso.lowpoly_blob('sack_1', -0.82, -0.8, 0.18, 0.13, 0.11, 0.14, SACK)
+    iso.lowpoly_blob('sack_2', -0.58, -0.86, 0.16, 0.12, 0.1, 0.12, SACK)
+    iso.lowpoly_blob('sack_3', -0.84, -0.66, 0.3, 0.1, 0.09, 0.1, '#b8925a')
 
     # Ящик с рассадой у двери
-    iso.box('crate', 0.62, 0.88, -0.88, -0.62, 0.08, 0.28, CRATE)
-    for i, (cx, cy) in enumerate([(0.68, -0.82), (0.82, -0.82), (0.68, -0.68), (0.82, -0.68)]):
-        iso.lowpoly_blob(f'seedling_{i}', cx, cy, 0.31, 0.06, 0.06, 0.06, LEAF, segments=5)
+    iso.box('crate', 0.68, 0.94, -0.96, -0.72, PLINTH_TOP, PLINTH_TOP + 0.2, CRATE)
+    for i, (cx, cy) in enumerate([(0.74, -0.9), (0.88, -0.9), (0.74, -0.78), (0.88, -0.78)]):
+        iso.lowpoly_blob(f'seedling_{i}', cx, cy, PLINTH_TOP + 0.23, 0.06, 0.06, 0.06, LEAF, segments=5)
 
 
 if __name__ == '__main__':
@@ -98,4 +142,5 @@ if __name__ == '__main__':
     iso.setup_light()
     # Холст как у прежней текстуры здания 2×2: 128×174 px игры
     w, h, anchor = iso.setup_camera(2, 2, 174)
+    iso.check_footprint(2, 2, h, anchor)
     iso.render('building_shop', w, h, anchor)
