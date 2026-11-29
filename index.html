@@ -72,7 +72,7 @@
     const PARCELS = [
         {
             id: 'player_start',
-            name: '🏡 Ваша стартовая ферма',
+            name: '🏡 Домашняя ферма',
             owner: 'player',
             price: 0,
             x0: 4, y0: 4, x1: 13, y1: 13,
@@ -80,7 +80,7 @@
         },
         {
             id: 'north_farm',
-            name: '🌾 Северный надел (100 соток)',
+            name: '🌾 Северное поле',
             owner: 'npc',
             price: 1200,
             x0: 4, y0: 14, x1: 13, y1: 23,
@@ -88,7 +88,7 @@
         },
         {
             id: 'east_farm',
-            name: '🚜 Восточное поле (100 соток)',
+            name: '🚜 Восточное поле',
             owner: 'npc',
             price: 1500,
             x0: 14, y0: 4, x1: 23, y1: 13,
@@ -96,7 +96,7 @@
         },
         {
             id: 'south_farm',
-            name: '🌳 Южный луг (100 соток)',
+            name: '🌳 Южный луг',
             owner: 'npc',
             price: 2000,
             x0: 14, y0: 14, x1: 23, y1: 23,
@@ -136,12 +136,12 @@
 
     const BUILDINGS = [
         {
-            id: 'shop', name: '🏪 Сельмаг',
+            id: 'shop', name: '🏪 Магазин семян',
             x0: 27, y0: 19, x1: 28, y1: 20,
             wall: '#8c5a2b', wallSide: '#66401c', roof: '#b23b3b'
         },
         {
-            id: 'market', name: '📦 Заготовитель',
+            id: 'market', name: '📦 Рынок',
             x0: 29, y0: 19, x1: 30, y1: 20,
             wall: '#3d6b8a', wallSide: '#2c4f66', roof: '#c98a2c'
         }
@@ -374,14 +374,14 @@
         modeToggleBtn.on('pointerdown', () => toggleGameDevMode(scene));
         scene.uiGroup.add(modeToggleBtn);
 
-        cadastralToggleBtn = scene.add.text(w / 2 + 130, 28, '🗺️ Кадастр: ВЫКЛ', {
+        cadastralToggleBtn = scene.add.text(w / 2 + 130, 28, '🗺️ Карта: ВЫКЛ', {
             fontSize: '13px', fill: '#ffffff', backgroundColor: '#3a4e68', padding: { x: 10, y: 6 }
         }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
         cadastralToggleBtn.on('pointerdown', () => toggleCadastralLayer(scene));
         scene.uiGroup.add(cadastralToggleBtn);
 
-        legendText = scene.add.text(w / 2, 60, 'Включите кадастр 🗺️ для просмотра и покупки наделов земли', {
+        legendText = scene.add.text(w / 2, 60, 'Включите карту земель 🗺️, чтобы смотреть и покупать участки', {
             fontSize: '11px', fill: '#aaaaaa'
         }).setOrigin(0.5, 0);
         scene.uiGroup.add(legendText);
@@ -413,7 +413,7 @@
             { id: 'plant', label: '🌱 Посев' },
             { id: 'water', label: '💧 Полив' },
             { id: 'harvest', label: '🌾 Сбор' },
-            { id: 'uproot', label: '🪓 Корчевание' }
+            { id: 'uproot', label: '🪓 Расчистка' }
         ];
 
         toolbarButtons = [];
@@ -562,7 +562,7 @@
         if (cell.owner === 'npc') {
             const parcel = getParcelForTile(x, y);
             if (parcel) {
-                showWarning(scene, `⛔ Чужая земля (${parcel.name}). Купите надел для работы!`);
+                showWarning(scene, `⛔ Чужая земля (${parcel.name}). Купите участок, чтобы работать здесь!`);
                 if (isCadastralLayerActive) openParcelPurchaseModal(scene, parcel);
             }
             return;
@@ -615,7 +615,7 @@
             }
 
             if (inventory.seeds[selectedCropType] <= 0) {
-                showWarning(scene, `❌ Нет семян: ${CROPS[selectedCropType].name}! Купите в Сельмаге.`);
+                showWarning(scene, `❌ Нет семян: ${CROPS[selectedCropType].name}! Купите в Магазине семян.`);
                 return;
             }
 
@@ -691,10 +691,10 @@
     function toggleCadastralLayer(scene) {
         isCadastralLayerActive = !isCadastralLayerActive;
         if (isCadastralLayerActive) {
-            cadastralToggleBtn.setText('🗺️ Кадастр: ВКЛ').setBackgroundColor('#2a75d3');
-            showWarning(scene, '🗺️ Кадастровый слой включен. Нажмите на любой надел для просмотра и покупки.');
+            cadastralToggleBtn.setText('🗺️ Карта: ВКЛ').setBackgroundColor('#2a75d3');
+            showWarning(scene, '🗺️ Карта земель включена. Нажмите на любой участок, чтобы посмотреть его или купить.');
         } else {
-            cadastralToggleBtn.setText('🗺️ Кадастр: ВЫКЛ').setBackgroundColor('#3a4e68');
+            cadastralToggleBtn.setText('🗺️ Карта: ВЫКЛ').setBackgroundColor('#3a4e68');
             cadastralGraphics.clear();
         }
     }
@@ -753,7 +753,7 @@
         const bgOverlay = scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, 0x000000, 0.65).setInteractive();
         const panel = scene.add.rectangle(0, 0, 440, 260, 0x182416, 0.95).setStrokeStyle(3, 0x52b788);
 
-        const title = scene.add.text(0, -90, `📜 КАДАСТРОВЫЙ НАДЕЛ`, {
+        const title = scene.add.text(0, -90, `📜 УЧАСТОК`, {
             fontSize: '18px', fill: '#ffcc00', fontStyle: 'bold'
         }).setOrigin(0.5);
 
@@ -761,7 +761,7 @@
             fontSize: '14px', fill: '#ffffff', align: 'center', lineSpacing: 6
         }).setOrigin(0.5);
 
-        const buyBtn = scene.add.text(0, 30, `Приобрести надел (${parcel.price} 🪙)`, {
+        const buyBtn = scene.add.text(0, 30, `Купить участок (${parcel.price} 🪙)`, {
             fontSize: '14px', fill: '#ffffff', backgroundColor: '#2b8a3e', padding: { x: 16, y: 10 }
         }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
@@ -836,7 +836,7 @@
             plant: `🌱 Посев (${CROPS[selectedCropType].name})`,
             water: '💧 Полив',
             harvest: '🌾 Сбор',
-            uproot: '🪓 Корчевание'
+            uproot: '🪓 Расчистка'
         };
 
         statusText.setText(`Инструмент: ${toolIcons[tool]}`);
@@ -879,7 +879,7 @@
         const bgOverlay = scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, 0x000000, 0.65).setInteractive();
         const panel = scene.add.rectangle(0, 0, 480, 320, 0x22170d, 0.95).setStrokeStyle(3, 0x7a5230);
 
-        const title = scene.add.text(0, -120, '🏪 СЕЛЬСКИЙ МАГАЗИН СЕМЯН', {
+        const title = scene.add.text(0, -120, '🏪 МАГАЗИН СЕМЯН', {
             fontSize: '18px', fill: '#ffcc00', fontStyle: 'bold'
         }).setOrigin(0.5);
 
@@ -930,7 +930,7 @@
         const bgOverlay = scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, 0x000000, 0.65).setInteractive();
         const panel = scene.add.rectangle(0, 0, 500, 340, 0x12222e, 0.95).setStrokeStyle(3, 0x3d6b8a);
 
-        const title = scene.add.text(0, -130, '📦 ЗАГОТОВИТЕЛЬНЫЙ ПУНКТ (РЫНОК)', {
+        const title = scene.add.text(0, -130, '📦 РЫНОК', {
             fontSize: '18px', fill: '#00ccff', fontStyle: 'bold'
         }).setOrigin(0.5);
 
