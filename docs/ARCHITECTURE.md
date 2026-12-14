@@ -36,13 +36,13 @@ config          → только другие config
 state           → config
 core            → config
 systems, render → config, state, core
-ui              → всё выше
+ui              → render, state, core, config (не systems)
 main            → всё
 ```
 - `config` — нижний слой: импортирует только другие конфиги (`world.js` → `parcels.js`).
 - `state` → config; `core` → config.
 - `systems` и `render` → config, state, core (systems может импортировать другую систему: `character` → `farming`).
-- `ui` → всё выше; `main` связывает всё.
+- `ui` → render, state, core, config; systems не импортирует — связь ui и systems только через колбэки из `main.js`. `main` связывает всё.
 - Циклических импортов нет. Если нижнему слою нужно вызвать верхний, это делается через параметр или колбэк, а не через импорт:
   - `initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderBoard, open*Modal })` — `main.js` передаёт в `systems/farming.js` функции интерфейса и отрисовки;
   - `setupCameraControls(scene, { isPointerOverUI, isModalOpen, onTileClick })` — камера не знает, что делает клик по клетке;
@@ -55,7 +55,7 @@ main            → всё
 - Исключения, оставшиеся от прототипа: `gridConfig.originX` выставляется в `create()` по ширине экрана; `parcel.owner` в `PARCELS` меняется при покупке участка. При сохранении игры владельцев участков придётся сохранять отдельно.
 
 ### Клетка `state.farmGrid[y][x]`
-`state` (0 трава, 1 вспахано, 2 культивировано, 5 стерня, 6 грядка после сбора), `owner`, `parcelId`, `biome`, `building`, `isWatered`, `crop`, ссылки на спрайты `tileSprite`, `cropSprite`.
+`state` (0 трава, 1 вспахано, 2 культивировано, 5 стерня, 6 грядка после сбора), `owner`, `parcelId`, `biome`, `building`, `isBuilding`, `isWatered`, `crop`, ссылки на спрайты `tileSprite`, `cropSprite`.
 
 ### 2.5D-спрайты
 - Исходники: `art/blender/*.py` (одна модель = один скрипт, общие камера/свет/материалы — `iso_common.py`).
