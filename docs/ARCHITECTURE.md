@@ -32,6 +32,7 @@
 | `render/cadastre.js` | ~65 | Кадастровый слой (`renderCadastralOverlay`, `clearCadastralOverlay`) и таблички «продаётся» (`renderParcelSigns`) |
 | `ui/hud.js` | ~200 | Объект `ui`, `createUI`, `repositionUI`, `updateInventoryUI`, `showWarning`, `spawnFloatingText`, `setTool`, `selectCrop`, `toggleGameDevMode`, `toggleCadastralLayer`, `isPointerOverUI`, `updatePlayerToolLabel` |
 | `ui/modals.js` | ~150 | Окна `openShopModal`, `openMarketModal`, `openParcelPurchaseModal`, `closeModal`, `isModalOpen`; общая основа окна `createModal` (затемнение, панель, заголовок, кнопка закрытия) |
+| `ui/devPanel.js` | ~150 | DEV-панель (`createDevPanel`, `toggleDevPanel`): FPS, число объектов, +монеты, сброс сохранения. **HTML поверх canvas**, а не объекты Phaser; стили `#dev-panel`, `#dev-toggle` — в `index.html`. Пока скрыта, обработчик кадра (`scene.events 'update'`) снят |
 | `ui/theme.js` | ~60 | Тема интерфейса: `COLORS` (цвета панелей, кнопок, заголовков), `MODAL` (затемнение и панели окон), `TEXT` (стили надписей, в том числе подписи здания для `main.js`), `BUTTON` (стили кнопок). Новые цвета и стили интерфейса — сюда |
 
 ### Направление зависимостей
@@ -69,6 +70,10 @@ main            → всё
 - base64 был нужен, чтобы игра работала через `file://` (Phaser грузит PNG через XHR, а это блокируется для локальных файлов). После перехода на ES-модули игра всё равно запускается только через сервер, так что base64 больше не обязателен (см. BUGS, «на потом»).
 - `index.html` подключает `assets/sprites.js` обычным `<script>` до модулей; в `src/main.js` `loadSprites()` декодирует картинки, и только потом создаётся `Phaser.Game`. В `preload()` спрайт добавляется `textures.addImage(ключ)`, иначе текстура рисуется кодом (`render/textures.js`).
 - Спрайт рендерится ×2 и выводится с `scale: 0.5` — чётко при зуме.
+
+### HTML поверх игры
+- Первый такой элемент — DEV-панель (`ui/devPanel.js`); по решению «Движок…» туда же со временем переедут окна интерфейса.
+- Phaser слушает `mouseup` и `touchend` не только на canvas, но и на `window` (`input.windowEvents`): отпускание кнопки над HTML-элементом он засчитывает как `pointerup` и, значит, как клик по клетке под ним. Поэтому у HTML-элемента поверх игры останавливается всплытие `mousedown/mouseup/touchstart/touchend/pointerdown/pointerup` (`blockGameInput` в `devPanel.js`).
 
 ### Камеры
 - `mainCam` (= `cameras.main`) показывает `worldGroup`, игнорирует `uiGroup`. Перемещение и зум.

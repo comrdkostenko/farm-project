@@ -18,6 +18,7 @@ import { setupCameraControls } from './systems/camera.js';
 import { createUI, repositionUI, updateInventoryUI, showWarning, spawnFloatingText,
          isPointerOverUI, updatePlayerToolLabel } from './ui/hud.js';
 import { openShopModal, openMarketModal, openParcelPurchaseModal, isModalOpen } from './ui/modals.js';
+import { createDevPanel } from './ui/devPanel.js';
 import { TEXT } from './ui/theme.js';
 
 // systems/farming.js не импортирует ui и render — передаём нужные функции
@@ -158,6 +159,7 @@ function create() {
     scene.worldGroup.add(state.player.sprite);
 
     createUI(scene);
+    createDevPanel(scene);
 
     // Камеры
     scene.mainCam = scene.cameras.main;
