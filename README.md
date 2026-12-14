@@ -22,13 +22,14 @@
 - Клик по Магазину семян — купить семена, по Рынку — продать урожай.
 
 ## Документация
-- [Геймдизайн (GDD)](docs/GDD.md)
+- [Геймдизайн (GDD)](docs/GDD.md) · [задумано (GDD-future)](docs/GDD-future.md)
+- [Каталог объектов](docs/CATALOG.md)
 - [План разработки (ROADMAP)](docs/ROADMAP.md)
 - [История версий (CHANGELOG)](docs/CHANGELOG.md)
 - [Архитектура кода](docs/ARCHITECTURE.md)
 - [Графика и стиль](docs/ART.md)
 - [Внешние ресурсы и лицензии](docs/SOURCES.md)
-- [Журнал решений](docs/DECISIONS.md)
+- [Журнал решений](docs/DECISIONS.md) · [архив](docs/archive/DECISIONS-old.md)
 - [Баги и идеи](docs/BUGS.md)
 
 ## Стек
