@@ -34,6 +34,7 @@
     import { BUILDINGS, getBuildingAt } from './src/config/buildings.js';
     import { CROPS } from './src/config/crops.js';
     import { getTileCoords, getTileCenterWorld } from './src/core/iso.js';
+    import { state } from './src/state/gameState.js';
 
     const config = {
         type: Phaser.AUTO,
@@ -65,50 +66,6 @@
 
     let game;
     loadSprites().then(() => { game = new Phaser.Game(config); });
-
-    function createFarmGrid() {
-        return Array(gridConfig.height).fill(null).map(() =>
-            Array(gridConfig.width).fill(null).map(() => ({
-                state: 0, // 0-трава, 1-вспахано, 2-культивировано, 5-стерня, 6-грядка после сбора
-                owner: 'public',
-                parcelId: null,
-                biome: 'grass',
-                building: null,
-                isBuilding: false,
-                isWatered: false,
-                crop: null,
-                tileSprite: null,
-                cropSprite: null
-            }))
-        );
-    }
-
-    // Состояние игры: всё изменяемое — только здесь
-    const state = {
-        money: 1500,
-        isCadastralLayerActive: false,
-        gameMode: 'game', // 'game' | 'dev'
-        currentTool: 'plow',
-        selectedCropType: 'wheat',
-
-        inventory: {
-            seeds: { wheat: 5, carrot: 3, apple: 1 },
-            harvest: { wheat: 0, carrot: 0, apple: 0 }
-        },
-
-        farmGrid: createFarmGrid(),
-
-        // Персонаж игрока
-        player: {
-            gridX: 8,
-            gridY: 8,
-            sprite: null,
-            targetX: 8,
-            targetY: 8,
-            isMoving: false,
-            pendingAction: null
-        }
-    };
 
     // UI Элементы
     let statusText, inventoryText, warningText, legendText;
