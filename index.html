@@ -30,15 +30,24 @@
 
 <script type="module">
     import { gridConfig, getBiome, getOwnerType } from './src/config/world.js';
-    import { PARCELS, getParcelForTile } from './src/config/parcels.js';
+    import { getParcelForTile } from './src/config/parcels.js';
     import { BUILDINGS, getBuildingAt } from './src/config/buildings.js';
-    import { CROPS } from './src/config/crops.js';
     import { getTileCoords, getTileCenterWorld } from './src/core/iso.js';
     import { state } from './src/state/gameState.js';
     import { BUILD_CANVAS_W, BUILD_CANVAS_H, BUILD_ORIGIN_Y, generateTexture, drawIsoTile, drawWaterTile, drawForestTile,
              drawBuilding2x2, generateCropTextures, generateFarmerTexture, generateSignTexture } from './src/render/textures.js';
     import { renderBoard, createHoverGraphics, clearHover, drawHover } from './src/render/board.js';
-    import { createCadastralGraphics, clearCadastralOverlay, renderCadastralOverlay, renderParcelSigns } from './src/render/cadastre.js';
+    import { createCadastralGraphics, renderCadastralOverlay, renderParcelSigns } from './src/render/cadastre.js';
+    import { initFarming, executeTileAction } from './src/systems/farming.js';
+    import { moveFarmerToAndExecute, updateFarmerMovement } from './src/systems/character.js';
+    import { setupCameraControls } from './src/systems/camera.js';
+    import { createUI, repositionUI, updateInventoryUI, showWarning, spawnFloatingText,
+             isPointerOverUI, updatePlayerToolLabel } from './src/ui/hud.js';
+    import { openShopModal, openMarketModal, openParcelPurchaseModal, isModalOpen } from './src/ui/modals.js';
+
+    // systems/farming.js не импортирует ui и render — передаём нужные функции
+    initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderBoard,
+                  openShopModal, openMarketModal, openParcelPurchaseModal });
 
     const config = {
         type: Phaser.AUTO,
@@ -70,15 +79,6 @@
 
     let game;
     loadSprites().then(() => { game = new Phaser.Game(config); });
-
-    // UI Элементы
-    let statusText, inventoryText, warningText, legendText;
-    let topBarBg, bottomBarBg, modeToggleBtn;
-    let toolbarButtons = [];
-    let cadastralToggleBtn;
-    let cropSubmenuGroup;
-    let activeModalContainer = null;
-    let playerToolLabel;
 
     function preload() {
         generateTexture(this, 'tile_grass', drawIsoTile('#4e8b32', '#3d7224'));
@@ -206,7 +206,7 @@
             fieldHeight + margin * 2
         );
 
-        setupCameraControls(scene);
+        setupCameraControls(scene, { isPointerOverUI, isModalOpen, onTileClick });
         renderBoard();
         updateInventoryUI();
 
@@ -220,151 +220,24 @@
         });
     }
 
-    function createUI(scene) {
-        const w = scene.scale.width;
-        const h = scene.scale.height;
-
-        topBarBg = scene.add.rectangle(w / 2, 28, w, 56, 0x11161d, 0.9);
-        scene.uiGroup.add(topBarBg);
-
-        statusText = scene.add.text(20, 20, 'Инструмент: 🚜 Вспашка', {
-            fontSize: '14px', fill: '#ffcc00', fontStyle: 'bold'
-        });
-        scene.uiGroup.add(statusText);
-
-        inventoryText = scene.add.text(w - 20, 18, '', {
-            fontSize: '13px', fill: '#ffffff', align: 'right'
-        }).setOrigin(1, 0);
-        scene.uiGroup.add(inventoryText);
-
-        warningText = scene.add.text(w / 2, 90, '', {
-            fontSize: '14px', fill: '#ffdd55', backgroundColor: '#000000ee', padding: { x: 12, y: 6 }
-        }).setOrigin(0.5).setVisible(false);
-        scene.uiGroup.add(warningText);
-
-        modeToggleBtn = scene.add.text(w / 2 - 130, 28, '🎮 Режим: ИГРА', {
-            fontSize: '13px', fill: '#ffffff', backgroundColor: '#2b8a3e', padding: { x: 10, y: 6 }
-        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-        modeToggleBtn.on('pointerdown', () => toggleGameDevMode(scene));
-        scene.uiGroup.add(modeToggleBtn);
-
-        cadastralToggleBtn = scene.add.text(w / 2 + 130, 28, '🗺️ Карта: ВЫКЛ', {
-            fontSize: '13px', fill: '#ffffff', backgroundColor: '#3a4e68', padding: { x: 10, y: 6 }
-        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-        cadastralToggleBtn.on('pointerdown', () => toggleCadastralLayer(scene));
-        scene.uiGroup.add(cadastralToggleBtn);
-
-        legendText = scene.add.text(w / 2, 60, 'Включите карту земель 🗺️, чтобы смотреть и покупать участки', {
-            fontSize: '11px', fill: '#aaaaaa'
-        }).setOrigin(0.5, 0);
-        scene.uiGroup.add(legendText);
-
-        bottomBarBg = scene.add.rectangle(w / 2, h - 35, w, 70, 0x11161d, 0.9);
-        scene.uiGroup.add(bottomBarBg);
-
-        cropSubmenuGroup = scene.add.container(0, h - 80).setVisible(false);
-        scene.uiGroup.add(cropSubmenuGroup);
-
-        const cropSubBg = scene.add.rectangle(w / 2, 0, 360, 36, 0x1a2636, 0.95).setStrokeStyle(1, 0x3d6b8a);
-        cropSubmenuGroup.add(cropSubBg);
-
-        const cropKeys = ['wheat', 'carrot', 'apple'];
-        cropKeys.forEach((key, idx) => {
-            const crop = CROPS[key];
-            const btnX = w / 2 - 110 + idx * 110;
-            const btn = scene.add.text(btnX, 0, `${crop.icon} ${crop.name}`, {
-                fontSize: '12px', fill: '#ffffff', backgroundColor: '#2c4f66', padding: { x: 8, y: 4 }
-            }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-            btn.on('pointerdown', () => selectCrop(key));
-            cropSubmenuGroup.add(btn);
-        });
-
-        const tools = [
-            { id: 'plow', label: '🚜 Вспашка' },
-            { id: 'cultivate', label: '⚙️ Культивация' },
-            { id: 'plant', label: '🌱 Посев' },
-            { id: 'water', label: '💧 Полив' },
-            { id: 'harvest', label: '🌾 Сбор' },
-            { id: 'uproot', label: '🪓 Расчистка' }
-        ];
-
-        toolbarButtons = [];
-        const spacing = Math.min(120, (w - 40) / tools.length);
-        const startX = w / 2 - ((tools.length - 1) * spacing) / 2;
-
-        tools.forEach((t, i) => {
-            const btn = scene.add.text(startX + i * spacing, h - 35, t.label, {
-                fontSize: '12px', fill: '#ffffff', backgroundColor: '#2d4c1e', padding: { x: 8, y: 8 }
-            }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-            btn.on('pointerdown', () => setTool(scene, t.id, t.label));
-            scene.uiGroup.add(btn);
-            toolbarButtons.push(btn);
-        });
-
-        playerToolLabel = scene.add.text(0, 0, '🚜 Вспашка', {
-            fontSize: '11px', fill: '#ffffff', backgroundColor: '#000000aa', padding: { x: 4, y: 2 }
-        }).setOrigin(0.5).setDepth(200);
-        scene.worldGroup.add(playerToolLabel);
-    }
-
-    let isDragging = false;
-    let dragStartX = 0, dragStartY = 0;
-
-    function setupCameraControls(scene) {
-        scene.input.on('pointerdown', (pointer) => {
-            if (isPointerOverUI(pointer)) return;
-            isDragging = false;
-            dragStartX = pointer.x;
-            dragStartY = pointer.y;
-        });
-
-        scene.input.on('pointermove', (pointer) => {
-            if (pointer.isDown) {
-                const dist = Phaser.Math.Distance.Between(dragStartX, dragStartY, pointer.x, pointer.y);
-                if (dist > 6) {
-                    isDragging = true;
-                    scene.mainCam.scrollX -= (pointer.x - pointer.prevPosition.x) / scene.mainCam.zoom;
-                    scene.mainCam.scrollY -= (pointer.y - pointer.prevPosition.y) / scene.mainCam.zoom;
+    // Клик по клетке (не по интерфейсу и не конец перетаскивания) — вызывает systems/camera.js
+    function onTileClick(scene, x, y) {
+        if (state.gameMode === 'game') {
+            if (state.player.isMoving) {
+                showWarning(scene, '⏳ Персонаж выполняет перемещение!');
+                return;
+            }
+            moveFarmerToAndExecute(scene, x, y);
+        } else {
+            if (state.isCadastralLayerActive) {
+                const parcel = getParcelForTile(x, y);
+                if (parcel && parcel.owner === 'npc') {
+                    openParcelPurchaseModal(scene, parcel);
+                    return;
                 }
             }
-        });
-
-        scene.input.on('wheel', (pointer, gameObjects, deltaX, deltaY) => {
-            let zoom = scene.mainCam.zoom - deltaY * 0.001;
-            zoom = Phaser.Math.Clamp(zoom, 0.4, 2.2);
-            scene.mainCam.setZoom(zoom);
-        });
-
-        scene.input.on('pointerup', (pointer) => {
-            if (activeModalContainer) return;
-            if (!isDragging && !isPointerOverUI(pointer)) {
-                const worldPoint = scene.mainCam.getWorldPoint(pointer.x, pointer.y);
-                const tile = getTileCoords(worldPoint.x, worldPoint.y);
-                if (tile) {
-                    if (state.gameMode === 'game') {
-                        if (state.player.isMoving) {
-                            showWarning(scene, '⏳ Персонаж выполняет перемещение!');
-                            return;
-                        }
-                        moveFarmerToAndExecute(scene, tile.x, tile.y);
-                    } else {
-                        if (state.isCadastralLayerActive) {
-                            const parcel = getParcelForTile(tile.x, tile.y);
-                            if (parcel && parcel.owner === 'npc') {
-                                openParcelPurchaseModal(scene, parcel);
-                                return;
-                            }
-                        }
-                        executeTileAction(scene, tile.x, tile.y);
-                    }
-                }
-            }
-            isDragging = false;
-        });
+            executeTileAction(scene, x, y);
+        }
     }
 
     function update() {
@@ -373,33 +246,9 @@
 
         clearHover();
 
-        if (state.player.isMoving) {
-            const targetPos = getTileCenterWorld(state.player.targetX, state.player.targetY);
-            const dist = Phaser.Math.Distance.Between(state.player.sprite.x, state.player.sprite.y, targetPos.x, targetPos.y);
+        updateFarmerMovement(scene);
 
-            if (dist < 4) {
-                state.player.sprite.setPosition(targetPos.x, targetPos.y);
-                state.player.gridX = state.player.targetX;
-                state.player.gridY = state.player.targetY;
-                state.player.isMoving = false;
-                state.player.sprite.setDepth(state.player.gridX + state.player.gridY + 0.8);
-
-                if (state.player.pendingAction) {
-                    const act = state.player.pendingAction;
-                    state.player.pendingAction = null;
-                    executeTileAction(scene, act.x, act.y);
-                }
-            } else {
-                const angle = Phaser.Math.Angle.Between(state.player.sprite.x, state.player.sprite.y, targetPos.x, targetPos.y);
-                const speed = 4.0;
-                state.player.sprite.x += Math.cos(angle) * speed;
-                state.player.sprite.y += Math.sin(angle) * speed;
-            }
-        }
-
-        if (playerToolLabel && state.player.sprite) {
-            playerToolLabel.setPosition(state.player.sprite.x, state.player.sprite.y - 42);
-        }
+        updatePlayerToolLabel();
 
         if (!isPointerOverUI(pointer)) {
             const worldPoint = scene.mainCam.getWorldPoint(pointer.x, pointer.y);
@@ -411,425 +260,6 @@
             renderCadastralOverlay(scene);
         }
     }
-
-    function moveFarmerToAndExecute(scene, x, y) {
-        state.player.targetX = x;
-        state.player.targetY = y;
-        state.player.isMoving = true;
-        state.player.pendingAction = { x: x, y: y };
-    }
-
-    function executeTileAction(scene, x, y) {
-        const cell = state.farmGrid[y][x];
-
-        if (cell.owner === 'npc') {
-            const parcel = getParcelForTile(x, y);
-            if (parcel) {
-                showWarning(scene, `⛔ Чужая земля (${parcel.name}). Купите участок, чтобы работать здесь!`);
-                if (state.isCadastralLayerActive) openParcelPurchaseModal(scene, parcel);
-            }
-            return;
-        }
-
-        if (cell.owner === 'public') {
-            if (cell.building) {
-                if (cell.building.id === 'shop') openShopModal(scene);
-                else if (cell.building.id === 'market') openMarketModal(scene);
-            } else {
-                showWarning(scene, '🚧 Это общественная земля (дорога / город / лес). Здесь нельзя вести сельхозработы!');
-            }
-            return;
-        }
-
-        // Выполнение инструментов на земле игрока
-        if (state.currentTool === 'plow') {
-            // Вспахать можно только дикую траву (0), стерню после зерна (5) или убранную грядку (6)
-            if (cell.state === 0 || cell.state === 5 || cell.state === 6) {
-                cell.state = 1;
-                cell.isWatered = false;
-                spawnFloatingText(scene, x, y, '🚜 Вспахано', '#d4a373');
-                renderBoard();
-            } else if (cell.state === 1) {
-                showWarning(scene, 'Земля уже вспахана!');
-            } else if (cell.state === 2) {
-                showWarning(scene, 'Земля уже прокультивирована!');
-            }
-        } else if (state.currentTool === 'cultivate') {
-            // ТЕПЕРЬ ПОСЛЕ УБОРКИ ПОЛЕ НЕЛЬЗЯ СРАЗУ КУЛЬТИВИРОВАТЬ! Нужно сначала снова вспахать.
-            if (cell.state === 1) {
-                resetCropTimer(cell);
-                cell.state = 2;
-                cell.crop = null;
-                spawnFloatingText(scene, x, y, '⚙️ Культивировано', '#a3b18a');
-                renderBoard();
-            } else if (cell.state === 5 || cell.state === 6) {
-                showWarning(scene, '⚠️ После сбора урожая поле нужно снова ВСПАХАТЬ плугом!');
-            } else {
-                showWarning(scene, 'Сначала вспашите необработанную землю!');
-            }
-        } else if (state.currentTool === 'plant') {
-            if (cell.state !== 2) {
-                showWarning(scene, 'Для посева земля должна быть прокультивирована!');
-                return;
-            }
-            if (cell.crop) {
-                showWarning(scene, 'Здесь уже есть посев!');
-                return;
-            }
-
-            if (state.inventory.seeds[state.selectedCropType] <= 0) {
-                showWarning(scene, `❌ Нет семян: ${CROPS[state.selectedCropType].name}! Купите в Магазине семян.`);
-                return;
-            }
-
-            state.inventory.seeds[state.selectedCropType]--;
-            updateInventoryUI();
-
-            const cropData = CROPS[state.selectedCropType];
-            cell.crop = {
-                type: state.selectedCropType,
-                stage: 1,
-                maxStage: cropData.maxStage,
-                timer: null
-            };
-
-            spawnFloatingText(scene, x, y, `🌱 ${cropData.name}`, '#52b788');
-            renderBoard();
-
-            const growthDelay = cell.isWatered ? cropData.growthTime * 0.6 : cropData.growthTime;
-            cell.crop.timer = scene.time.addEvent({
-                delay: growthDelay,
-                callback: () => advanceCropStage(scene, x, y)
-            });
-        } else if (state.currentTool === 'water') {
-            if (!cell.isWatered) {
-                cell.isWatered = true;
-                spawnFloatingText(scene, x, y, '💧 Полито', '#48cae4');
-                renderBoard();
-            } else {
-                showWarning(scene, 'Участок уже полит!');
-            }
-        } else if (state.currentTool === 'harvest') {
-            if (cell.crop && cell.crop.stage === cell.crop.maxStage) {
-                const type = cell.crop.type;
-                const cropData = CROPS[type];
-                state.inventory.harvest[type]++;
-                updateInventoryUI();
-
-                spawnFloatingText(scene, x, y, `+1 ${cropData.icon} ${cropData.name}`, '#ffb703');
-                resetCropTimer(cell);
-                cell.crop = null;
-                // После сбора поле переходит в стерню (5) или грядку (6) и требует повторной вспашки
-                cell.state = cropData.afterHarvestState;
-                renderBoard();
-            } else {
-                showWarning(scene, 'Урожай еще не созрел или поле пустое!');
-            }
-        } else if (state.currentTool === 'uproot') {
-            resetCropTimer(cell);
-            cell.crop = null;
-            cell.state = 0;
-            cell.isWatered = false;
-            spawnFloatingText(scene, x, y, '🪓 Очищено', '#e63946');
-            renderBoard();
-        }
-    }
-
-    function advanceCropStage(scene, x, y) {
-        const cell = state.farmGrid[y][x];
-        if (cell.crop && cell.crop.stage < cell.crop.maxStage) {
-            cell.crop.stage++;
-            renderBoard();
-            if (cell.crop.stage < cell.crop.maxStage) {
-                const cropData = CROPS[cell.crop.type];
-                const growthDelay = cell.isWatered ? cropData.growthTime * 0.6 : cropData.growthTime;
-                cell.crop.timer = scene.time.addEvent({
-                    delay: growthDelay,
-                    callback: () => advanceCropStage(scene, x, y)
-                });
-            }
-        }
-    }
-
-    function toggleCadastralLayer(scene) {
-        state.isCadastralLayerActive = !state.isCadastralLayerActive;
-        if (state.isCadastralLayerActive) {
-            cadastralToggleBtn.setText('🗺️ Карта: ВКЛ').setBackgroundColor('#2a75d3');
-            showWarning(scene, '🗺️ Карта земель включена. Нажмите на любой участок, чтобы посмотреть его или купить.');
-        } else {
-            cadastralToggleBtn.setText('🗺️ Карта: ВЫКЛ').setBackgroundColor('#3a4e68');
-            clearCadastralOverlay();
-        }
-    }
-
-    function openParcelPurchaseModal(scene, parcel) {
-        closeModal();
-
-        const container = scene.add.container(scene.scale.width / 2, scene.scale.height / 2);
-        const bgOverlay = scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, 0x000000, 0.65).setInteractive();
-        const panel = scene.add.rectangle(0, 0, 440, 260, 0x182416, 0.95).setStrokeStyle(3, 0x52b788);
-
-        const title = scene.add.text(0, -90, `📜 УЧАСТОК`, {
-            fontSize: '18px', fill: '#ffcc00', fontStyle: 'bold'
-        }).setOrigin(0.5);
-
-        const desc = scene.add.text(0, -45, `${parcel.name}\nПлощадь: 100 клеток\nСтоимость: ${parcel.price} 🪙`, {
-            fontSize: '14px', fill: '#ffffff', align: 'center', lineSpacing: 6
-        }).setOrigin(0.5);
-
-        const buyBtn = scene.add.text(0, 30, `Купить участок (${parcel.price} 🪙)`, {
-            fontSize: '14px', fill: '#ffffff', backgroundColor: '#2b8a3e', padding: { x: 16, y: 10 }
-        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-        buyBtn.on('pointerdown', () => {
-            if (state.money >= parcel.price) {
-                state.money -= parcel.price;
-                parcel.owner = 'player';
-
-                for (let y = parcel.y0; y <= parcel.y1; y++) {
-                    for (let x = parcel.x0; x <= parcel.x1; x++) {
-                        state.farmGrid[y][x].owner = 'player';
-                    }
-                }
-
-                updateInventoryUI();
-                renderParcelSigns(scene, p => openParcelPurchaseModal(scene, p));
-                renderBoard();
-                if (state.isCadastralLayerActive) renderCadastralOverlay(scene);
-
-                spawnFloatingText(scene, parcel.signPos ? parcel.signPos.x : parcel.x0, parcel.signPos ? parcel.signPos.y : parcel.y0, '🎉 Земля куплена!', '#00ff44');
-                showWarning(scene, `🎉 Поздравляем! Земля "${parcel.name}" перешла в вашу собственность.`);
-                closeModal();
-            } else {
-                showWarning(scene, `❌ Недостаточно монет! Требуется: ${parcel.price} 🪙`);
-            }
-        });
-
-        const closeBtn = scene.add.text(0, 85, '✖ Отмена', {
-            fontSize: '13px', fill: '#aaaaaa', padding: { x: 10, y: 5 }
-        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-        closeBtn.on('pointerdown', closeModal);
-
-        container.add([bgOverlay, panel, title, desc, buyBtn, closeBtn]);
-        scene.uiGroup.add(container);
-        activeModalContainer = container;
-    }
-
-    function toggleGameDevMode(scene) {
-        if (state.player.isMoving) {
-            showWarning(scene, '⏳ Нельзя менять режим во время движения персонажа!');
-            return;
-        }
-        if (state.gameMode === 'game') {
-            state.gameMode = 'dev';
-            modeToggleBtn.setText('🛠️ Режим: DEV').setBackgroundColor('#c92a2a');
-            showWarning(scene, '🛠️ Включен Режим Разработчика. Быстрое редактирование клеток без ходьбы.');
-        } else {
-            state.gameMode = 'game';
-            modeToggleBtn.setText('🎮 Режим: ИГРА').setBackgroundColor('#2b8a3e');
-            showWarning(scene, '🎮 Включен Игровой Режим. Фермер ходит к клеткам и использует инструмент.');
-        }
-    }
-
-    function selectCrop(cropKey) {
-        state.selectedCropType = cropKey;
-        const toolName = `🌱 Посев (${CROPS[cropKey].name})`;
-        statusText.setText(`Инструмент: ${toolName}`);
-        if (playerToolLabel) playerToolLabel.setText(`🌱 ${CROPS[cropKey].name}`);
-    }
-
-    function setTool(scene, tool, label) {
-        if (state.gameMode === 'game' && state.player.isMoving) {
-            showWarning(scene, '⏳ Нельзя менять инструмент, пока персонаж в пути!');
-            return;
-        }
-        state.currentTool = tool;
-
-        const toolIcons = {
-            plow: '🚜 Вспашка',
-            cultivate: '⚙️ Культивация',
-            plant: `🌱 Посев (${CROPS[state.selectedCropType].name})`,
-            water: '💧 Полив',
-            harvest: '🌾 Сбор',
-            uproot: '🪓 Расчистка'
-        };
-
-        statusText.setText(`Инструмент: ${toolIcons[tool]}`);
-        if (playerToolLabel) playerToolLabel.setText(toolIcons[tool]);
-        cropSubmenuGroup.setVisible(tool === 'plant');
-    }
-
-    function showWarning(scene, text) {
-        warningText.setText(text).setVisible(true);
-        scene.time.delayedCall(3500, () => warningText.setVisible(false));
-    }
-
-    function updateInventoryUI() {
-        inventoryText.setText(
-            `🪙 ${state.money} монет  |  ` +
-            `🌱 Семена: 🌾${state.inventory.seeds.wheat} 🥕${state.inventory.seeds.carrot} 🍎${state.inventory.seeds.apple}  |  ` +
-            `📦 Урожай: 🌾${state.inventory.harvest.wheat} 🥕${state.inventory.harvest.carrot} 🍎${state.inventory.harvest.apple}`
-        );
-    }
-
-    function spawnFloatingText(scene, tileX, tileY, text, color) {
-        const pos = getTileCenterWorld(tileX, tileY);
-        const floatText = scene.add.text(pos.x, pos.y - 15, text, {
-            fontSize: '15px', fill: color, fontStyle: 'bold', stroke: '#000000', strokeThickness: 3
-        }).setOrigin(0.5).setDepth(tileX + tileY + 2);
-
-        scene.tweens.add({
-            targets: floatText,
-            y: pos.y - 50,
-            alpha: 0,
-            duration: 1200,
-            onComplete: () => floatText.destroy()
-        });
-    }
-
-    function openShopModal(scene) {
-        closeModal();
-
-        const container = scene.add.container(scene.scale.width / 2, scene.scale.height / 2);
-        const bgOverlay = scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, 0x000000, 0.65).setInteractive();
-        const panel = scene.add.rectangle(0, 0, 480, 320, 0x22170d, 0.95).setStrokeStyle(3, 0x7a5230);
-
-        const title = scene.add.text(0, -120, '🏪 МАГАЗИН СЕМЯН', {
-            fontSize: '18px', fill: '#ffcc00', fontStyle: 'bold'
-        }).setOrigin(0.5);
-
-        container.add([bgOverlay, panel, title]);
-
-        let startY = -60;
-        Object.keys(CROPS).forEach((key) => {
-            const crop = CROPS[key];
-            const itemText = scene.add.text(-190, startY, `${crop.icon} ${crop.name} — ${crop.seedPrice} 🪙 / шт.`, {
-                fontSize: '14px', fill: '#ffffff'
-            }).setOrigin(0, 0.5);
-
-            const buyBtn = scene.add.text(140, startY, 'Купить 1 шт.', {
-                fontSize: '12px', fill: '#fff', backgroundColor: '#3d7224', padding: { x: 8, y: 5 }
-            }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-            buyBtn.on('pointerdown', () => {
-                if (state.money >= crop.seedPrice) {
-                    state.money -= crop.seedPrice;
-                    state.inventory.seeds[key]++;
-                    updateInventoryUI();
-                    showWarning(scene, `Приобретено: ${crop.name}`);
-                    openShopModal(scene);
-                } else {
-                    showWarning(scene, '❌ Недостаточно монет!');
-                }
-            });
-
-            container.add([itemText, buyBtn]);
-            startY += 45;
-        });
-
-        const closeBtn = scene.add.text(0, 115, '✖ Закрыть', {
-            fontSize: '14px', fill: '#ffffff', backgroundColor: '#8b2626', padding: { x: 16, y: 6 }
-        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-        closeBtn.on('pointerdown', closeModal);
-        container.add(closeBtn);
-
-        scene.uiGroup.add(container);
-        activeModalContainer = container;
-    }
-
-    function openMarketModal(scene) {
-        closeModal();
-
-        const container = scene.add.container(scene.scale.width / 2, scene.scale.height / 2);
-        const bgOverlay = scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, 0x000000, 0.65).setInteractive();
-        const panel = scene.add.rectangle(0, 0, 500, 340, 0x12222e, 0.95).setStrokeStyle(3, 0x3d6b8a);
-
-        const title = scene.add.text(0, -130, '📦 РЫНОК', {
-            fontSize: '18px', fill: '#00ccff', fontStyle: 'bold'
-        }).setOrigin(0.5);
-
-        container.add([bgOverlay, panel, title]);
-
-        let startY = -70;
-        Object.keys(CROPS).forEach((key) => {
-            const crop = CROPS[key];
-            const count = state.inventory.harvest[key];
-
-            const itemText = scene.add.text(-210, startY, `${crop.icon} ${crop.name}: ${count} шт. (Цена: ${crop.sellPrice} 🪙)`, {
-                fontSize: '13px', fill: '#ffffff'
-            }).setOrigin(0, 0.5);
-
-            const sellBtn = scene.add.text(150, startY, 'Продать всё', {
-                fontSize: '12px', fill: '#fff', backgroundColor: '#c98a2c', padding: { x: 8, y: 5 }
-            }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-            sellBtn.on('pointerdown', () => {
-                const currentCount = state.inventory.harvest[key];
-                if (currentCount > 0) {
-                    const earned = currentCount * crop.sellPrice;
-                    state.money += earned;
-                    state.inventory.harvest[key] = 0;
-                    updateInventoryUI();
-                    spawnFloatingText(scene, state.player.gridX, state.player.gridY, `+${earned} 🪙`, '#ffcc00');
-                    showWarning(scene, `Продано ${crop.name} на сумму ${earned} 🪙!`);
-                    openMarketModal(scene);
-                } else {
-                    showWarning(scene, `❌ Нет урожая ${crop.name} для сбыта!`);
-                }
-            });
-
-            container.add([itemText, sellBtn]);
-            startY += 45;
-        });
-
-        const closeBtn = scene.add.text(0, 120, '✖ Закрыть', {
-            fontSize: '14px', fill: '#ffffff', backgroundColor: '#8b2626', padding: { x: 16, y: 6 }
-        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-        closeBtn.on('pointerdown', closeModal);
-        container.add(closeBtn);
-
-        scene.uiGroup.add(container);
-        activeModalContainer = container;
-    }
-
-    function closeModal() {
-        if (activeModalContainer) {
-            activeModalContainer.destroy();
-            activeModalContainer = null;
-        }
-    }
-
-
-    function isPointerOverUI(pointer) {
-        return pointer.y < 60 || pointer.y > window.innerHeight - 75;
-    }
-
-    function resetCropTimer(cell) {
-        if (cell.crop && cell.crop.timer) {
-            cell.crop.timer.destroy();
-            cell.crop.timer = null;
-        }
-    }
-
-    function repositionUI(scene, w, h) {
-        topBarBg.setPosition(w / 2, 28).setSize(w, 56);
-        bottomBarBg.setPosition(w / 2, h - 35).setSize(w, 70);
-        inventoryText.setPosition(w - 20, 18);
-        cadastralToggleBtn.setPosition(w / 2 + 130, 28);
-        modeToggleBtn.setPosition(w / 2 - 130, 28);
-        legendText.setPosition(w / 2, 60);
-        cropSubmenuGroup.setPosition(0, h - 80);
-
-        const spacing = Math.min(120, (w - 40) / toolbarButtons.length);
-        const startX = w / 2 - ((toolbarButtons.length - 1) * spacing) / 2;
-        toolbarButtons.forEach((btn, i) => {
-            btn.setPosition(startX + i * spacing, h - 35);
-        });
-    }
-
 </script>
 </body>
 </html>
