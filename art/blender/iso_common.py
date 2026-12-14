@@ -262,7 +262,10 @@ def clean_shadow_alpha(png_path, cutoff=0.14):
 
 
 def update_sprites_js(sprite_id, png_path, canvas_w, canvas_h, anchor):
-    """assets/sprites.js — спрайты в base64, чтобы игра работала и через file://.
+    """assets/sprites.js — спрайты в base64.
+
+    base64 остался с тех пор, когда игра открывалась через file://. Сейчас игра
+    запускается через сервер (ES-модули); переход на обычные PNG — на потом (docs/BUGS.md).
 
     Формат: window.SPRITES[id] = { src, w, h, originX, originY, scale }.
     Файл пересобирается из всех PNG, перечисленных в art/blender/sprites.txt.
@@ -283,7 +286,7 @@ def update_sprites_js(sprite_id, png_path, canvas_w, canvas_h, anchor):
             f.write(' '.join([k] + entries[k]) + '\n')
 
     lines = ['// Сгенерировано art/blender/iso_common.py — не править вручную.',
-             '// Спрайты в base64: загружаются и при открытии index.html через file://.',
+             '// Спрайты в base64 — осталось с тех пор, когда игра открывалась через file://. Сейчас игра запускается через сервер (ES-модули); переход на обычные PNG — на потом (docs/BUGS.md).',
              'window.SPRITES = {']
     for k in sorted(entries):
         w, h, ax, ay, rs = entries[k]
