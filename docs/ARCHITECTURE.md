@@ -30,7 +30,7 @@
 | `render/textures.js` | ~180 | `generateTexture`, функции `draw*`, `generate*Texture`, константы `BUILD_*` |
 | `render/board.js` | ~60 | `renderBoard`, рамка клетки под курсором (`createHoverGraphics`, `clearHover`, `drawHover`) |
 | `render/cadastre.js` | ~65 | Кадастровый слой (`renderCadastralOverlay`, `clearCadastralOverlay`) и таблички «продаётся» (`renderParcelSigns`) |
-| `ui/hud.js` | ~220 | Объект `ui`, `createUI`, `repositionUI`, `updateInventoryUI`, `showWarning`, `spawnFloatingText`, `setTool`, `selectCrop`, `toggleGameDevMode`, `toggleCadastralLayer`, `isPointerOverUI`, `updatePlayerToolLabel` |
+| `ui/hud.js` | ~200 | Объект `ui`, `createUI`, `repositionUI`, `updateInventoryUI`, `showWarning`, `spawnFloatingText`, `setTool`, `selectCrop`, `toggleGameDevMode`, `toggleCadastralLayer`, `isPointerOverUI`, `updatePlayerToolLabel` |
 | `ui/modals.js` | ~150 | Окна `openShopModal`, `openMarketModal`, `openParcelPurchaseModal`, `closeModal`, `isModalOpen`; общая основа окна `createModal` (затемнение, панель, заголовок, кнопка закрытия) |
 | `ui/theme.js` | ~60 | Тема интерфейса: `COLORS` (цвета панелей, кнопок, заголовков), `MODAL` (затемнение и панели окон), `TEXT` (стили надписей), `BUTTON` (стили кнопок). Новые цвета и стили интерфейса — сюда |
 
@@ -41,13 +41,13 @@ config          → только другие config
 state           → config
 core            → config
 systems, render → config, state, core
-ui              → render, state, core, config (не systems)
+ui              → render, state, core, config (не systems); внутри ui — hud, theme
 main            → всё
 ```
 - `config` — нижний слой: импортирует только другие конфиги (`world.js` → `parcels.js`).
 - `state` → config; `core` → config.
 - `systems` и `render` → config, state, core (systems может импортировать другую систему: `character` → `farming`).
-- `ui` → render, state, core, config; systems не импортирует — связь ui и systems только через колбэки из `main.js`. `main` связывает всё.
+- `ui` → render, state, core, config и другие ui (`modals` → `hud`, `theme`); systems не импортирует — связь ui и systems только через колбэки из `main.js`. `main` связывает всё.
 - Циклических импортов нет. Если нижнему слою нужно вызвать верхний, это делается через параметр или колбэк, а не через импорт:
   - `initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderBoard, open*Modal })` — `main.js` передаёт в `systems/farming.js` функции интерфейса и отрисовки;
   - `setupCameraControls(scene, { isPointerOverUI, isModalOpen, onTileClick })` — камера не знает, что делает клик по клетке;
