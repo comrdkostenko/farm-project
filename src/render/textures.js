@@ -1,6 +1,7 @@
 // Текстуры, нарисованные кодом (Canvas API): тайлы, биомы, здания, культуры, фермер, табличка.
 // 2.5D-спрайты из assets/sprites.js подключаются в preload() (src/main.js), эти — запасной вариант.
 import { gridConfig } from '../config/world.js';
+import { BIOME_PALETTE } from '../config/palette.js';
 
 // Здание 2×2, нарисованное кодом: размеры холста и якорь (точка нижнего угла площадки)
 export const BUILD_CANVAS_W = gridConfig.tileWidth * 2;
@@ -39,7 +40,7 @@ export function drawIsoTile(topColor, sideColor) {
 
 export function drawForestTile() {
     return (ctx) => {
-        drawIsoTile('#2f4d23', '#233a1a')(ctx);
+        drawIsoTile(BIOME_PALETTE.forest.top, BIOME_PALETTE.forest.side)(ctx);
         ctx.fillStyle = '#1f3a17';
         ctx.beginPath(); ctx.arc(20, 14, 9, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.arc(42, 10, 10, 0, Math.PI * 2); ctx.fill();
@@ -51,7 +52,7 @@ export function drawForestTile() {
 
 export function drawWaterTile() {
     return (ctx) => {
-        drawIsoTile('#1a4d7a', '#123655')(ctx);
+        drawIsoTile(BIOME_PALETTE.water.top, BIOME_PALETTE.water.side)(ctx);
         ctx.strokeStyle = 'rgba(255,255,255,0.35)';
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(14, 14); ctx.quadraticCurveTo(20, 10, 26, 14); ctx.stroke();

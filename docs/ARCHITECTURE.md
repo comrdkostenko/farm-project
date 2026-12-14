@@ -18,6 +18,7 @@
 | `config/parcels.js` | ~40 | `PARCELS`, `getParcelForTile` |
 | `config/buildings.js` | ~20 | `BUILDINGS`, `getBuildingAt` |
 | `config/crops.js` | ~10 | `CROPS` |
+| `config/palette.js` | ~20 | `TILE_PALETTE` (цвета тайлов земли по ключу текстуры — по ним `preload()` генерирует текстуры), `BIOME_PALETTE` (основа воды и леса) |
 | `config/cells.js` | ~30 | `CELL` — состояния клетки, `CELL_TEXTURE` — текстура земли по состоянию (сухая / политая), `getCellTextureKey(cell)` |
 | `state/gameState.js` | ~50 | Объект `state` (всё изменяемое состояние игры) и создание `farmGrid` |
 | `core/iso.js` | ~25 | `getTileCoords`, `getTileCenterWorld` — математика координат |

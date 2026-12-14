@@ -4,6 +4,7 @@
 import { gridConfig, getBiome, getOwnerType } from './config/world.js';
 import { getParcelForTile } from './config/parcels.js';
 import { BUILDINGS, getBuildingAt } from './config/buildings.js';
+import { TILE_PALETTE } from './config/palette.js';
 import { getTileCoords, getTileCenterWorld } from './core/iso.js';
 import { state } from './state/gameState.js';
 import { BUILD_CANVAS_W, BUILD_CANVAS_H, BUILD_ORIGIN_Y, generateTexture, drawIsoTile, drawWaterTile, drawForestTile,
@@ -53,13 +54,9 @@ let game;
 loadSprites().then(() => { game = new Phaser.Game(config); });
 
 function preload() {
-    generateTexture(this, 'tile_grass', drawIsoTile('#4e8b32', '#3d7224'));
-    generateTexture(this, 'tile_plowed', drawIsoTile('#5c3a21', '#422814'));
-    generateTexture(this, 'tile_cultivated', drawIsoTile('#8c5a2b', '#6b421d'));
-    generateTexture(this, 'tile_watered', drawIsoTile('#2b4763', '#1b2f42'));
-    generateTexture(this, 'tile_stubble', drawIsoTile('#bfa143', '#947a2d'));
-    generateTexture(this, 'tile_harvested_veg', drawIsoTile('#704214', '#4a2c0d'));
-    generateTexture(this, 'tile_public', drawIsoTile('#7a7a7a', '#5c5c5c'));
+    Object.entries(TILE_PALETTE).forEach(([key, c]) => {
+        generateTexture(this, key, drawIsoTile(c.top, c.side));
+    });
 
     generateTexture(this, 'biome_water', drawWaterTile());
     generateTexture(this, 'biome_forest', drawForestTile());
