@@ -18,6 +18,7 @@ import { setupCameraControls } from './systems/camera.js';
 import { createUI, repositionUI, updateInventoryUI, showWarning, spawnFloatingText,
          isPointerOverUI, updatePlayerToolLabel } from './ui/hud.js';
 import { openShopModal, openMarketModal, openParcelPurchaseModal, isModalOpen } from './ui/modals.js';
+import { TEXT } from './ui/theme.js';
 
 // systems/farming.js не импортирует ui и render — передаём нужные функции
 initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderBoard,
@@ -139,9 +140,8 @@ function create() {
 
         scene.worldGroup.add(buildingSprite);
 
-        const label = scene.add.text(worldX, worldY - 110, b.name, {
-            fontSize: '12px', fill: '#fff', backgroundColor: '#000000aa', padding: { x: 6, y: 4 }
-        }).setOrigin(0.5).setDepth(b.x1 + b.y1 + DEPTH.BUILDING_LABEL);
+        const label = scene.add.text(worldX, worldY - 110, b.name, TEXT.buildingLabel)
+            .setOrigin(0.5).setDepth(b.x1 + b.y1 + DEPTH.BUILDING_LABEL);
         scene.worldGroup.add(label);
     });
 

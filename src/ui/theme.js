@@ -1,4 +1,4 @@
-// Тема интерфейса: цвета, стили текста и кнопок для ui/hud.js и ui/modals.js.
+// Тема интерфейса: цвета, стили текста и кнопок для ui/hud.js, ui/modals.js и подписей зданий в main.js.
 // Стили — обычные объекты Phaser TextStyle; вариант с другим фоном — через spread:
 // { ...BUTTON.top, backgroundColor: COLORS.modeDev }.
 
@@ -11,7 +11,7 @@ export const COLORS = {
     textMuted: '#aaaaaa',       // подсказка под панелью, кнопка «Отмена»
     warning: '#ffdd55',
     warningBg: '#000000ee',
-    labelBg: '#000000aa',       // подпись инструмента над фермером
+    labelBg: '#000000aa',       // подписи в мире: инструмент над фермером, название здания
     close: '#8b2626',           // кнопка «Закрыть»
     modeGame: '#2b8a3e',        // переключатель режима: ИГРА
     modeDev: '#c92a2a',         // переключатель режима: DEV
@@ -44,6 +44,7 @@ export const TEXT = {
     warning:   { fontSize: '14px', fill: COLORS.warning, backgroundColor: COLORS.warningBg, padding: { x: 12, y: 6 } },
     legend:    { fontSize: '11px', fill: COLORS.textMuted },
     toolLabel: { fontSize: '11px', fill: COLORS.text, backgroundColor: COLORS.labelBg, padding: { x: 4, y: 2 } },
+    buildingLabel: { fontSize: '12px', fill: COLORS.text, backgroundColor: COLORS.labelBg, padding: { x: 6, y: 4 } }, // название над зданием (main.js)
     floating:  { fontSize: '15px', fontStyle: 'bold', stroke: '#000000', strokeThickness: 3 }, // + fill: цвет надписи
     title:     { fontSize: '18px', fill: COLORS.gold, fontStyle: 'bold' },                    // заголовок окна
     item:      { fontSize: '14px', fill: COLORS.text },                                       // строка товара
