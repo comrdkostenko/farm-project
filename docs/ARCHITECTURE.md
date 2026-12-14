@@ -29,7 +29,8 @@
 | `render/board.js` | ~60 | `renderBoard`, рамка клетки под курсором (`createHoverGraphics`, `clearHover`, `drawHover`) |
 | `render/cadastre.js` | ~65 | Кадастровый слой (`renderCadastralOverlay`, `clearCadastralOverlay`) и таблички «продаётся» (`renderParcelSigns`) |
 | `ui/hud.js` | ~220 | Объект `ui`, `createUI`, `repositionUI`, `updateInventoryUI`, `showWarning`, `spawnFloatingText`, `setTool`, `selectCrop`, `toggleGameDevMode`, `toggleCadastralLayer`, `isPointerOverUI`, `updatePlayerToolLabel` |
-| `ui/modals.js` | ~180 | Окна `openShopModal`, `openMarketModal`, `openParcelPurchaseModal`, `closeModal`, `isModalOpen` |
+| `ui/modals.js` | ~150 | Окна `openShopModal`, `openMarketModal`, `openParcelPurchaseModal`, `closeModal`, `isModalOpen`; общая основа окна `createModal` (затемнение, панель, заголовок, кнопка закрытия) |
+| `ui/theme.js` | ~60 | Тема интерфейса: `COLORS` (цвета панелей, кнопок, заголовков), `MODAL` (затемнение и панели окон), `TEXT` (стили надписей), `BUTTON` (стили кнопок). Новые цвета и стили интерфейса — сюда |
 
 ### Направление зависимостей
 Кто кого может импортировать (стрелка — «импортирует»):
@@ -52,6 +53,7 @@ main            → всё
 
 ### Состояние
 - **`state`** (`state/gameState.js`) — всё, что меняется во время игры: `money`, `gameMode`, `currentTool`, `selectedCropType`, `isCadastralLayerActive`, `inventory`, `farmGrid`, `player` (фермер). Импортированную переменную в ES-модуле нельзя переприсвоить, а поле объекта можно: `state.money -= 10` работает из любого модуля. Новые изменяемые значения добавлять сюда же.
+- **Новое окно** строится через `createModal(scene, { width, height, theme, title, titleY, closeY, … })` в `ui/modals.js`: она закрывает прежнее окно, добавляет новое в `uiGroup` и в `ui.activeModalContainer`; вызывающий добавляет только содержимое.
 - **`ui`** (`ui/hud.js`) — ссылки на объекты интерфейса (`statusText`, `inventoryText`, `warningText`, кнопки, `toolbarButtons`, `cropSubmenuGroup`, `playerToolLabel`, `activeModalContainer`).
 - Графика слоёв живёт внутри своего модуля: `hoverGraphics` — `render/board.js`, `cadastralGraphics` и таблички — `render/cadastre.js`, состояние перетаскивания — `systems/camera.js`.
 - Исключения, оставшиеся от прототипа: `gridConfig.originX` выставляется в `create()` по ширине экрана; `parcel.owner` в `PARCELS` меняется при покупке участка. При сохранении игры владельцев участков придётся сохранять отдельно.

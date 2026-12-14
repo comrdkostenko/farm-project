@@ -3,6 +3,7 @@ import { CROPS } from '../config/crops.js';
 import { getTileCenterWorld } from '../core/iso.js';
 import { state } from '../state/gameState.js';
 import { clearCadastralOverlay } from '../render/cadastre.js';
+import { COLORS, TEXT, BUTTON } from './theme.js';
 
 // Ссылки на объекты интерфейса: создаются в createUI() (окна — в ui/modals.js)
 export const ui = {
@@ -24,59 +25,50 @@ export function createUI(scene) {
     const w = scene.scale.width;
     const h = scene.scale.height;
 
-    ui.topBarBg = scene.add.rectangle(w / 2, 28, w, 56, 0x11161d, 0.9);
+    ui.topBarBg = scene.add.rectangle(w / 2, 28, w, 56, COLORS.panelBg, COLORS.panelAlpha);
     scene.uiGroup.add(ui.topBarBg);
 
-    ui.statusText = scene.add.text(20, 20, 'Инструмент: 🚜 Вспашка', {
-        fontSize: '14px', fill: '#ffcc00', fontStyle: 'bold'
-    });
+    ui.statusText = scene.add.text(20, 20, 'Инструмент: 🚜 Вспашка', TEXT.status);
     scene.uiGroup.add(ui.statusText);
 
-    ui.inventoryText = scene.add.text(w - 20, 18, '', {
-        fontSize: '13px', fill: '#ffffff', align: 'right'
-    }).setOrigin(1, 0);
+    ui.inventoryText = scene.add.text(w - 20, 18, '', TEXT.inventory).setOrigin(1, 0);
     scene.uiGroup.add(ui.inventoryText);
 
-    ui.warningText = scene.add.text(w / 2, 90, '', {
-        fontSize: '14px', fill: '#ffdd55', backgroundColor: '#000000ee', padding: { x: 12, y: 6 }
-    }).setOrigin(0.5).setVisible(false);
+    ui.warningText = scene.add.text(w / 2, 90, '', TEXT.warning).setOrigin(0.5).setVisible(false);
     scene.uiGroup.add(ui.warningText);
 
     ui.modeToggleBtn = scene.add.text(w / 2 - 130, 28, '🎮 Режим: ИГРА', {
-        fontSize: '13px', fill: '#ffffff', backgroundColor: '#2b8a3e', padding: { x: 10, y: 6 }
+        ...BUTTON.top, backgroundColor: COLORS.modeGame
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
     ui.modeToggleBtn.on('pointerdown', () => toggleGameDevMode(scene));
     scene.uiGroup.add(ui.modeToggleBtn);
 
     ui.cadastralToggleBtn = scene.add.text(w / 2 + 130, 28, '🗺️ Карта: ВЫКЛ', {
-        fontSize: '13px', fill: '#ffffff', backgroundColor: '#3a4e68', padding: { x: 10, y: 6 }
+        ...BUTTON.top, backgroundColor: COLORS.mapOff
     }).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
     ui.cadastralToggleBtn.on('pointerdown', () => toggleCadastralLayer(scene));
     scene.uiGroup.add(ui.cadastralToggleBtn);
 
-    ui.legendText = scene.add.text(w / 2, 60, 'Включите карту земель 🗺️, чтобы смотреть и покупать участки', {
-        fontSize: '11px', fill: '#aaaaaa'
-    }).setOrigin(0.5, 0);
+    ui.legendText = scene.add.text(w / 2, 60, 'Включите карту земель 🗺️, чтобы смотреть и покупать участки', TEXT.legend)
+        .setOrigin(0.5, 0);
     scene.uiGroup.add(ui.legendText);
 
-    ui.bottomBarBg = scene.add.rectangle(w / 2, h - 35, w, 70, 0x11161d, 0.9);
+    ui.bottomBarBg = scene.add.rectangle(w / 2, h - 35, w, 70, COLORS.panelBg, COLORS.panelAlpha);
     scene.uiGroup.add(ui.bottomBarBg);
 
     ui.cropSubmenuGroup = scene.add.container(0, h - 80).setVisible(false);
     scene.uiGroup.add(ui.cropSubmenuGroup);
 
-    const cropSubBg = scene.add.rectangle(w / 2, 0, 360, 36, 0x1a2636, 0.95).setStrokeStyle(1, 0x3d6b8a);
+    const cropSubBg = scene.add.rectangle(w / 2, 0, 360, 36, COLORS.submenuBg, 0.95).setStrokeStyle(1, COLORS.submenuStroke);
     ui.cropSubmenuGroup.add(cropSubBg);
 
     const cropKeys = ['wheat', 'carrot', 'apple'];
     cropKeys.forEach((key, idx) => {
         const crop = CROPS[key];
         const btnX = w / 2 - 110 + idx * 110;
-        const btn = scene.add.text(btnX, 0, `${crop.icon} ${crop.name}`, {
-            fontSize: '12px', fill: '#ffffff', backgroundColor: '#2c4f66', padding: { x: 8, y: 4 }
-        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        const btn = scene.add.text(btnX, 0, `${crop.icon} ${crop.name}`, BUTTON.crop).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
         btn.on('pointerdown', () => selectCrop(key));
         ui.cropSubmenuGroup.add(btn);
@@ -96,18 +88,14 @@ export function createUI(scene) {
     const startX = w / 2 - ((tools.length - 1) * spacing) / 2;
 
     tools.forEach((t, i) => {
-        const btn = scene.add.text(startX + i * spacing, h - 35, t.label, {
-            fontSize: '12px', fill: '#ffffff', backgroundColor: '#2d4c1e', padding: { x: 8, y: 8 }
-        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        const btn = scene.add.text(startX + i * spacing, h - 35, t.label, BUTTON.tool).setOrigin(0.5).setInteractive({ useHandCursor: true });
 
         btn.on('pointerdown', () => setTool(scene, t.id, t.label));
         scene.uiGroup.add(btn);
         ui.toolbarButtons.push(btn);
     });
 
-    ui.playerToolLabel = scene.add.text(0, 0, '🚜 Вспашка', {
-        fontSize: '11px', fill: '#ffffff', backgroundColor: '#000000aa', padding: { x: 4, y: 2 }
-    }).setOrigin(0.5).setDepth(200);
+    ui.playerToolLabel = scene.add.text(0, 0, '🚜 Вспашка', TEXT.toolLabel).setOrigin(0.5).setDepth(200);
     scene.worldGroup.add(ui.playerToolLabel);
 }
 
@@ -142,9 +130,7 @@ export function showWarning(scene, text) {
 
 export function spawnFloatingText(scene, tileX, tileY, text, color) {
     const pos = getTileCenterWorld(tileX, tileY);
-    const floatText = scene.add.text(pos.x, pos.y - 15, text, {
-        fontSize: '15px', fill: color, fontStyle: 'bold', stroke: '#000000', strokeThickness: 3
-    }).setOrigin(0.5).setDepth(tileX + tileY + 2);
+    const floatText = scene.add.text(pos.x, pos.y - 15, text, { ...TEXT.floating, fill: color }).setOrigin(0.5).setDepth(tileX + tileY + 2);
 
     scene.tweens.add({
         targets: floatText,
@@ -190,11 +176,11 @@ export function toggleGameDevMode(scene) {
     }
     if (state.gameMode === 'game') {
         state.gameMode = 'dev';
-        ui.modeToggleBtn.setText('🛠️ Режим: DEV').setBackgroundColor('#c92a2a');
+        ui.modeToggleBtn.setText('🛠️ Режим: DEV').setBackgroundColor(COLORS.modeDev);
         showWarning(scene, '🛠️ Включен Режим Разработчика. Быстрое редактирование клеток без ходьбы.');
     } else {
         state.gameMode = 'game';
-        ui.modeToggleBtn.setText('🎮 Режим: ИГРА').setBackgroundColor('#2b8a3e');
+        ui.modeToggleBtn.setText('🎮 Режим: ИГРА').setBackgroundColor(COLORS.modeGame);
         showWarning(scene, '🎮 Включен Игровой Режим. Фермер ходит к клеткам и использует инструмент.');
     }
 }
@@ -202,10 +188,10 @@ export function toggleGameDevMode(scene) {
 export function toggleCadastralLayer(scene) {
     state.isCadastralLayerActive = !state.isCadastralLayerActive;
     if (state.isCadastralLayerActive) {
-        ui.cadastralToggleBtn.setText('🗺️ Карта: ВКЛ').setBackgroundColor('#2a75d3');
+        ui.cadastralToggleBtn.setText('🗺️ Карта: ВКЛ').setBackgroundColor(COLORS.mapOn);
         showWarning(scene, '🗺️ Карта земель включена. Нажмите на любой участок, чтобы посмотреть его или купить.');
     } else {
-        ui.cadastralToggleBtn.setText('🗺️ Карта: ВЫКЛ').setBackgroundColor('#3a4e68');
+        ui.cadastralToggleBtn.setText('🗺️ Карта: ВЫКЛ').setBackgroundColor(COLORS.mapOff);
         clearCadastralOverlay();
     }
 }
