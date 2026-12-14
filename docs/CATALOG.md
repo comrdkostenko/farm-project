@@ -26,7 +26,7 @@
 | 🚜 Вспашка | `plow` | ✅ | подпись, иконка, надпись после действия — в конфиге | `src/config/tools.js` → `TOOLS.plow`; действие — `src/systems/farming.js` → `executeTileAction` |
 | ⚙️ Культивация | `cultivate` | ✅ | — | `src/config/tools.js` → `TOOLS.cultivate`; действие — там же |
 | 🌱 Посев | `plant` | ✅ | тратит семя выбранной культуры | `src/config/tools.js` → `TOOLS.plant`; действие — там же; выбор культуры — `selectCrop` в `src/ui/hud.js` |
-| 💧 Полив | `water` | ✅ | коэффициент времени стадии при поливе — пока прямо в коде, не в конфиге (см. BUGS, техдолг) | `src/systems/farming.js` → `executeTileAction`, `resetCropTimer` |
+| 💧 Полив | `water` | ✅ | множитель времени стадии роста на политой клетке — в конфиге (`growthTimeFactor`) | `src/config/tools.js` → `TOOLS.water`; действие — `src/systems/farming.js` → `executeTileAction`, время стадии — `getGrowthDelay` |
 | 🌾 Сбор | `harvest` | ✅ | состояние клетки после сбора — у культуры (`afterHarvestState`, значения — `CELL` в `src/config/cells.js`) | `src/config/tools.js` → `TOOLS.harvest`; действие — `src/systems/farming.js` → `executeTileAction` |
 | 🪓 Расчистка | `uproot` | ✅ | — | `src/config/tools.js` → `TOOLS.uproot`; действие — там же |
 

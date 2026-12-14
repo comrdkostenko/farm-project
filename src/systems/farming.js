@@ -98,7 +98,7 @@ export function executeTileAction(scene, x, y) {
         hooks.spawnFloatingText(scene, x, y, `${TOOLS.plant.icon} ${cropData.name}`, TOOLS.plant.doneColor);
         hooks.renderBoard();
 
-        const growthDelay = cell.isWatered ? cropData.growthTime * 0.6 : cropData.growthTime;
+        const growthDelay = getGrowthDelay(cell, cropData);
         cell.crop.timer = scene.time.addEvent({
             delay: growthDelay,
             callback: () => advanceCropStage(scene, x, y)
@@ -144,13 +144,18 @@ function advanceCropStage(scene, x, y) {
         hooks.renderBoard();
         if (cell.crop.stage < cell.crop.maxStage) {
             const cropData = CROPS[cell.crop.type];
-            const growthDelay = cell.isWatered ? cropData.growthTime * 0.6 : cropData.growthTime;
+            const growthDelay = getGrowthDelay(cell, cropData);
             cell.crop.timer = scene.time.addEvent({
                 delay: growthDelay,
                 callback: () => advanceCropStage(scene, x, y)
             });
         }
     }
+}
+
+// Время одной стадии роста: на политой клетке — с множителем полива из конфига
+function getGrowthDelay(cell, cropData) {
+    return cell.isWatered ? cropData.growthTime * TOOLS.water.growthTimeFactor : cropData.growthTime;
 }
 
 function resetCropTimer(cell) {
