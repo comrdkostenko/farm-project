@@ -1,32 +1,74 @@
 # Архитектура кода
 
-## Сейчас (v0.1.0)
-Вся игра — один файл `index.html` (~1200 строк), одна сцена Phaser с функциями `preload / create / update`. Phaser 3.60.0 лежит локально в `lib/phaser.min.js` (без CDN: работает без интернета, версия зафиксирована). Обновлять — заменой файла и записью в SOURCES.
+## Сейчас (ES-модули, не выпущено)
+Игра разбита на ES-модули без сборщика. `index.html` — только разметка, стили и подключение скриптов:
+1. `lib/phaser.min.js` — Phaser 3.60.0 локально (без CDN: работает без интернета, версия зафиксирована; обновлять заменой файла и записью в SOURCES);
+2. `assets/sprites.js` — 2.5D-спрайты (`window.SPRITES`);
+3. `<script type="module" src="src/main.js">` — сама игра.
 
-### Основные части файла
-| Блок | Что делает |
-|---|---|
-| `gridConfig`, `PARCELS`, `ZONES`, `ROAD_*`, `WATER_ZONE`, `FOREST_ZONE`, `BUILDINGS`, `CROPS` | Данные мира и игры (конфиги) |
-| `farmGrid[y][x]` | Состояние каждой клетки: `state`, `owner`, `parcelId`, `biome`, `building`, `isWatered`, `crop`, ссылки на спрайты |
-| `playerMoney`, `inventory`, `playerCharacter` | Состояние игрока |
-| `preload()` | Генерация всех текстур кодом (`generateTexture` + функции `draw*`) |
-| `create()` | Создание спрайтов клеток, зданий, табличек, персонажа, интерфейса и камер |
-| `update()` | Движение фермера, подсветка клетки под курсором, кадастровый слой |
-| `executeTileAction()` | Вся логика инструментов |
-| `open*Modal()` | Окна Магазина семян, Рынка, покупки участка |
-| `renderBoard()` | Обновление текстур всех клеток по их состоянию |
+`Phaser` и `window.SPRITES` — глобальные из обычных `<script>`, остальное только через `import`.
+
+**Запуск — только через сервер** (GitHub Pages или локальный, см. README): браузер не загружает ES-модули по `file://`, двойной клик по `index.html` больше не работает.
+
+### Модули
+| Модуль | Строк | Что внутри |
+|---|---|---|
+| `src/main.js` | ~230 | Точка входа: `loadSprites()` → `new Phaser.Game`, конфиг Phaser, сцена `preload / create / update`, клик по клетке `onTileClick`. Связывает модули: передаёт функции ui/render в systems |
+| `config/world.js` | ~40 | `gridConfig`, `ZONES`, `ROAD_COLS/ROWS`, `WATER_ZONE`, `FOREST_ZONE`, `getBiome`, `getOwnerType` |
+| `config/parcels.js` | ~40 | `PARCELS`, `getParcelForTile` |
+| `config/buildings.js` | ~20 | `BUILDINGS`, `getBuildingAt` |
+| `config/crops.js` | ~10 | `CROPS` |
+| `state/gameState.js` | ~50 | Объект `state` (всё изменяемое состояние игры) и создание `farmGrid` |
+| `core/iso.js` | ~25 | `getTileCoords`, `getTileCenterWorld` — математика координат |
+| `systems/farming.js` | ~160 | `executeTileAction` (вся логика инструментов), рост: `advanceCropStage`, `resetCropTimer` |
+| `systems/character.js` | ~40 | `moveFarmerToAndExecute`, `updateFarmerMovement` (шаг движения из `update()`) |
+| `systems/camera.js` | ~45 | `setupCameraControls`: перетаскивание, зум колесом, клик по клетке |
+| `render/textures.js` | ~180 | `generateTexture`, функции `draw*`, `generate*Texture`, константы `BUILD_*` |
+| `render/board.js` | ~60 | `renderBoard`, рамка клетки под курсором (`createHoverGraphics`, `clearHover`, `drawHover`) |
+| `render/cadastre.js` | ~65 | Кадастровый слой (`renderCadastralOverlay`, `clearCadastralOverlay`) и таблички «продаётся» (`renderParcelSigns`) |
+| `ui/hud.js` | ~220 | Объект `ui`, `createUI`, `repositionUI`, `updateInventoryUI`, `showWarning`, `spawnFloatingText`, `setTool`, `selectCrop`, `toggleGameDevMode`, `toggleCadastralLayer`, `isPointerOverUI`, `updatePlayerToolLabel` |
+| `ui/modals.js` | ~180 | Окна `openShopModal`, `openMarketModal`, `openParcelPurchaseModal`, `closeModal`, `isModalOpen` |
+
+### Направление зависимостей
+Кто кого может импортировать (стрелка — «импортирует»):
+```
+config          → только другие config
+state           → config
+core            → config
+systems, render → config, state, core
+ui              → всё выше
+main            → всё
+```
+- `config` — нижний слой: импортирует только другие конфиги (`world.js` → `parcels.js`).
+- `state` → config; `core` → config.
+- `systems` и `render` → config, state, core (systems может импортировать другую систему: `character` → `farming`).
+- `ui` → всё выше; `main` связывает всё.
+- Циклических импортов нет. Если нижнему слою нужно вызвать верхний, это делается через параметр или колбэк, а не через импорт:
+  - `initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderBoard, open*Modal })` — `main.js` передаёт в `systems/farming.js` функции интерфейса и отрисовки;
+  - `setupCameraControls(scene, { isPointerOverUI, isModalOpen, onTileClick })` — камера не знает, что делает клик по клетке;
+  - `renderParcelSigns(scene, onSignClick)` — клик по табличке открывает окно покупки, его передаёт вызывающий.
+
+### Состояние
+- **`state`** (`state/gameState.js`) — всё, что меняется во время игры: `money`, `gameMode`, `currentTool`, `selectedCropType`, `isCadastralLayerActive`, `inventory`, `farmGrid`, `player` (фермер). Импортированную переменную в ES-модуле нельзя переприсвоить, а поле объекта можно: `state.money -= 10` работает из любого модуля. Новые изменяемые значения добавлять сюда же.
+- **`ui`** (`ui/hud.js`) — ссылки на объекты интерфейса (`statusText`, `inventoryText`, `warningText`, кнопки, `toolbarButtons`, `cropSubmenuGroup`, `playerToolLabel`, `activeModalContainer`).
+- Графика слоёв живёт внутри своего модуля: `hoverGraphics` — `render/board.js`, `cadastralGraphics` и таблички — `render/cadastre.js`, состояние перетаскивания — `systems/camera.js`.
+- Исключения, оставшиеся от прототипа: `gridConfig.originX` выставляется в `create()` по ширине экрана; `parcel.owner` в `PARCELS` меняется при покупке участка. При сохранении игры владельцев участков придётся сохранять отдельно.
+
+### Клетка `state.farmGrid[y][x]`
+`state` (0 трава, 1 вспахано, 2 культивировано, 5 стерня, 6 грядка после сбора), `owner`, `parcelId`, `biome`, `building`, `isWatered`, `crop`, ссылки на спрайты `tileSprite`, `cropSprite`.
 
 ### 2.5D-спрайты
 - Исходники: `art/blender/*.py` (одна модель = один скрипт, общие камера/свет/материалы — `iso_common.py`).
 - Скрипт рендерит `assets/<ключ_текстуры>.png` и пересобирает `assets/sprites.js`: `window.SPRITES[ключ] = { src (base64), w, h, originX, originY, scale }`. Список спрайтов и их якорей — `art/blender/sprites.txt`.
-- base64 нужен, чтобы игра работала через `file://` (Phaser грузит PNG через XHR, а это блокируется для локальных файлов).
-- `index.html` подключает `assets/sprites.js` до основного скрипта; `loadSprites()` декодирует картинки, и только потом создаётся `Phaser.Game`. В `preload()` спрайт добавляется `textures.addImage(ключ)`, иначе текстура рисуется кодом, как раньше.
+- base64 был нужен, чтобы игра работала через `file://` (Phaser грузит PNG через XHR, а это блокируется для локальных файлов). После перехода на ES-модули игра всё равно запускается только через сервер, так что base64 больше не обязателен (см. BUGS, «на потом»).
+- `index.html` подключает `assets/sprites.js` обычным `<script>` до модулей; в `src/main.js` `loadSprites()` декодирует картинки, и только потом создаётся `Phaser.Game`. В `preload()` спрайт добавляется `textures.addImage(ключ)`, иначе текстура рисуется кодом (`render/textures.js`).
 - Спрайт рендерится ×2 и выводится с `scale: 0.5` — чётко при зуме.
 
 ### Камеры
 - `mainCam` (= `cameras.main`) показывает `worldGroup`, игнорирует `uiGroup`. Перемещение и зум.
 - `uiCam` показывает `uiGroup`, игнорирует `worldGroup`. Не двигается.
 - Любой новый объект **обязательно** добавлять в одну из групп, иначе его покажут обе камеры.
+- `camera.ignore(группа)` действует только на объекты, которые уже были в группе в момент вызова (конец `create()`). Объекты, созданные позже (окна, новые таблички, всплывающий текст), сейчас видны обеим камерам — см. BUGS B16.
 
 ### Координаты
 - Клетка → мир: `getTileCenterWorld(x, y)`; верхний угол ромба: `originX + (x - y) * 32`, `originY + (x + y) * 16`.
@@ -36,23 +78,11 @@
 ### Известные слабые места
 - Рост идёт через `scene.time.addEvent` — таймеры не сохранить и не ускорить.
 - `renderBoard()` перебирает все 1600 клеток на каждое действие.
-- `isPointerOverUI()` проверяет высоту экрана жёсткими числами.
+- `isPointerOverUI()` проверяет высоту экрана жёсткими числами (B5, B17).
 - Нет сохранения.
 
-## Целевая структура (этап 0)
-ES-модули без сборщика, `index.html` только подключает `src/main.js`:
-```
-index.html
-lib/phaser.min.js
-src/
-  main.js          — запуск Phaser, сцена, камеры
-  config/          — world.js, crops.js, buildings.js, parcels.js
-  state/           — gameState.js (деньги, инвентарь, сетка), save.js
-  systems/         — farming.js, economy.js, time.js, character.js
-  render/          — textures.js, board.js, overlays.js
-  ui/              — hud.js, toolbar.js, modals/*.js
-assets/            — готовые спрайты PNG (рендер из Blender)
-art/blender/       — Python-скрипты моделей и рендера (исходники графики)
-docs/
-```
-Важно: ES-модули не работают при открытии файла двойным кликом (`file://`). Запуск — через GitHub Pages или локальный сервер (например, расширение Live Server в VS Code).
+## Целевая структура (этап 0) — ✅ выполнено
+Разбиение на ES-модули без сборщика сделано (см. «Сейчас» и DECISIONS «ES-модули без сборщика»). Из прежнего плана файлы появятся вместе со своими задачами, пустых заготовок нет:
+- `state/save.js` — сохранение и загрузка (этап 0);
+- `systems/time.js` — игровые часы вместо `scene.time` (этап 0);
+- `systems/economy.js`, `ui/toolbar.js`, `ui/modals/*.js` — когда модули `farming`, `hud`, `modals` станут слишком большими.

@@ -12,7 +12,7 @@
 - ✅ Репозиторий на GitHub, журналы в `docs/`, инструкции `CLAUDE.md`
 - ✅ GitHub Pages — игра по ссылке, проверка на телефоне (https://comrdkostenko.github.io/farm-project/)
 - ✅ Phaser локально (`lib/phaser.min.js`) вместо CDN — работа без интернета и фиксированная версия
-- ⬜ Разбить `index.html` на ES-модули без сборщика (config / systems / render / ui) — без изменения поведения
+- ✅ Разбить `index.html` на ES-модули без сборщика (config / systems / render / ui) — без изменения поведения
 - ⬜ Игровые часы: единое игровое время вместо таймеров `scene.time` для роста
 - ⬜ Сохранение и загрузка (localStorage)
 - ⬜ `renderBoard()` — обновлять только изменённые клетки, а не все 1600
