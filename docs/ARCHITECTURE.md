@@ -18,6 +18,7 @@
 | `config/parcels.js` | ~40 | `PARCELS`, `getParcelForTile` |
 | `config/buildings.js` | ~20 | `BUILDINGS`, `getBuildingAt` |
 | `config/crops.js` | ~10 | `CROPS` |
+| `config/cells.js` | ~30 | `CELL` — состояния клетки, `CELL_TEXTURE` — текстура земли по состоянию (сухая / политая), `getCellTextureKey(cell)` |
 | `state/gameState.js` | ~50 | Объект `state` (всё изменяемое состояние игры) и создание `farmGrid` |
 | `core/iso.js` | ~25 | `getTileCoords`, `getTileCenterWorld` — математика координат |
 | `systems/farming.js` | ~160 | `executeTileAction` (вся логика инструментов), рост: `advanceCropStage`, `resetCropTimer` |
@@ -55,7 +56,7 @@ main            → всё
 - Исключения, оставшиеся от прототипа: `gridConfig.originX` выставляется в `create()` по ширине экрана; `parcel.owner` в `PARCELS` меняется при покупке участка. При сохранении игры владельцев участков придётся сохранять отдельно.
 
 ### Клетка `state.farmGrid[y][x]`
-`state` (0 трава, 1 вспахано, 2 культивировано, 5 стерня, 6 грядка после сбора), `owner`, `parcelId`, `biome`, `building`, `isBuilding`, `isWatered`, `crop`, ссылки на спрайты `tileSprite`, `cropSprite`.
+`state` — одно из `CELL` (`config/cells.js`): `GRASS` 0, `PLOWED` 1, `CULTIVATED` 2, `STUBBLE` 5, `HARVESTED_BED` 6; в коде только имена, не числа, `owner`, `parcelId`, `biome`, `building`, `isBuilding`, `isWatered`, `crop`, ссылки на спрайты `tileSprite`, `cropSprite`.
 
 ### 2.5D-спрайты
 - Исходники: `art/blender/*.py` (одна модель = один скрипт, общие камера/свет/материалы — `iso_common.py`).

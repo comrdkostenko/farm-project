@@ -27,7 +27,7 @@
 | ⚙️ Культивация | `cultivate` | ✅ | — | там же |
 | 🌱 Посев | `plant` | ✅ | тратит семя выбранной культуры | там же; выбор культуры — `selectCrop` в `src/ui/hud.js` |
 | 💧 Полив | `water` | ✅ | коэффициент времени стадии при поливе — пока прямо в коде, не в конфиге (см. BUGS, техдолг) | `src/systems/farming.js` → `executeTileAction`, `resetCropTimer` |
-| 🌾 Сбор | `harvest` | ✅ | состояние клетки после сбора — у культуры (`afterHarvestState`) | `src/systems/farming.js` → `executeTileAction` |
+| 🌾 Сбор | `harvest` | ✅ | состояние клетки после сбора — у культуры (`afterHarvestState`, значения — `CELL` в `src/config/cells.js`) | `src/systems/farming.js` → `executeTileAction` |
 | 🪓 Расчистка | `uproot` | ✅ | — | там же |
 
 ## Техника

@@ -2,12 +2,13 @@
 // Импортированную переменную в ES-модуле нельзя переприсвоить, а поля объекта — можно:
 // state.money -= 10 работает из любого модуля.
 import { gridConfig } from '../config/world.js';
+import { CELL } from '../config/cells.js';
 
 // Клетки поля farmGrid[y][x]; биом, владелец и спрайты заполняются в create()
 function createFarmGrid() {
     return Array(gridConfig.height).fill(null).map(() =>
         Array(gridConfig.width).fill(null).map(() => ({
-            state: 0, // 0-трава, 1-вспахано, 2-культивировано, 5-стерня, 6-грядка после сбора
+            state: CELL.GRASS, // состояния — CELL в config/cells.js
             owner: 'public',
             parcelId: null,
             biome: 'grass',

@@ -1,5 +1,6 @@
 // Отрисовка поля: текстуры клеток и посадок по состоянию state.farmGrid, подсветка клетки под курсором.
 import { gridConfig } from '../config/world.js';
+import { getCellTextureKey } from '../config/cells.js';
 import { state } from '../state/gameState.js';
 
 // Рамка клетки под курсором; создаётся в create()
@@ -13,12 +14,7 @@ export function renderBoard() {
 
             if (cell.biome === 'grass') {
                 let tileKey = (cell.owner === 'public') ? 'tile_public' : 'tile_grass';
-                if (cell.owner === 'player') {
-                    if (cell.state === 1) tileKey = 'tile_plowed';
-                    else if (cell.state === 5) tileKey = 'tile_stubble';
-                    else if (cell.state === 6) tileKey = 'tile_harvested_veg';
-                    else if (cell.state === 2) tileKey = cell.isWatered ? 'tile_watered' : 'tile_cultivated';
-                }
+                if (cell.owner === 'player') tileKey = getCellTextureKey(cell);
                 cell.tileSprite.setTexture(tileKey);
             }
 
