@@ -1,5 +1,6 @@
 // Интерфейс поверх игры (uiCam): верхняя панель, инвентарь, предупреждения, панель инструментов.
 import { CROPS } from '../config/crops.js';
+import { DEPTH } from '../config/depth.js';
 import { getTileCenterWorld } from '../core/iso.js';
 import { state } from '../state/gameState.js';
 import { clearCadastralOverlay } from '../render/cadastre.js';
@@ -95,7 +96,7 @@ export function createUI(scene) {
         ui.toolbarButtons.push(btn);
     });
 
-    ui.playerToolLabel = scene.add.text(0, 0, '🚜 Вспашка', TEXT.toolLabel).setOrigin(0.5).setDepth(200);
+    ui.playerToolLabel = scene.add.text(0, 0, '🚜 Вспашка', TEXT.toolLabel).setOrigin(0.5).setDepth(DEPTH.TOOL_LABEL);
     scene.worldGroup.add(ui.playerToolLabel);
 }
 
@@ -130,7 +131,7 @@ export function showWarning(scene, text) {
 
 export function spawnFloatingText(scene, tileX, tileY, text, color) {
     const pos = getTileCenterWorld(tileX, tileY);
-    const floatText = scene.add.text(pos.x, pos.y - 15, text, { ...TEXT.floating, fill: color }).setOrigin(0.5).setDepth(tileX + tileY + 2);
+    const floatText = scene.add.text(pos.x, pos.y - 15, text, { ...TEXT.floating, fill: color }).setOrigin(0.5).setDepth(tileX + tileY + DEPTH.FLOATING_TEXT);
 
     scene.tweens.add({
         targets: floatText,

@@ -2,6 +2,7 @@
 // Включение слоя и окно покупки — в ui (toggleCadastralLayer, openParcelPurchaseModal).
 import { gridConfig } from '../config/world.js';
 import { PARCELS } from '../config/parcels.js';
+import { DEPTH } from '../config/depth.js';
 import { getTileCenterWorld } from '../core/iso.js';
 
 // Создаются в create(); меняются только в этом модуле
@@ -9,7 +10,7 @@ let cadastralGraphics = null;
 let parcelSignSprites = [];
 
 export function createCadastralGraphics(scene) {
-    cadastralGraphics = scene.add.graphics().setDepth(150);
+    cadastralGraphics = scene.add.graphics().setDepth(DEPTH.CADASTRE);
     scene.worldGroup.add(cadastralGraphics);
 }
 
@@ -56,7 +57,7 @@ export function renderParcelSigns(scene, onSignClick) {
             const signSprite = scene.add.sprite(pos.x, pos.y, 'sign_sale')
                 .setOrigin(0.5, 0.8)
                 .setInteractive({ useHandCursor: true })
-                .setDepth(p.signPos.x + p.signPos.y + 1);
+                .setDepth(p.signPos.x + p.signPos.y + DEPTH.SIGN);
 
             signSprite.on('pointerdown', () => onSignClick(p));
             scene.worldGroup.add(signSprite);

@@ -5,6 +5,7 @@ import { gridConfig, getBiome, getOwnerType } from './config/world.js';
 import { getParcelForTile } from './config/parcels.js';
 import { BUILDINGS, getBuildingAt } from './config/buildings.js';
 import { TILE_PALETTE } from './config/palette.js';
+import { DEPTH } from './config/depth.js';
 import { getTileCoords, getTileCenterWorld } from './core/iso.js';
 import { state } from './state/gameState.js';
 import { BUILD_CANVAS_W, BUILD_CANVAS_H, BUILD_ORIGIN_Y, generateTexture, drawIsoTile, drawWaterTile, drawForestTile,
@@ -97,13 +98,13 @@ function create() {
             else if (owner === 'public') groundKey = 'tile_public';
             else groundKey = 'tile_grass';
 
-            const tileSprite = scene.add.sprite(cx, cy, groundKey).setOrigin(0.5, 0).setDepth(x + y);
+            const tileSprite = scene.add.sprite(cx, cy, groundKey).setOrigin(0.5, 0).setDepth(x + y + DEPTH.TILE);
             scene.worldGroup.add(tileSprite);
 
             let cropSprite = scene.add.sprite(cx, cy + gridConfig.tileHeight / 2, 'tile_grass')
                 .setOrigin(0.5, 0.333)
                 .setVisible(false)
-                .setDepth(x + y + 0.5);
+                .setDepth(x + y + DEPTH.CROP);
             scene.worldGroup.add(cropSprite);
 
             state.farmGrid[y][x].owner = owner;
@@ -129,7 +130,7 @@ function create() {
             .setOrigin(spr ? spr.originX : 0.5, spr ? spr.originY : BUILD_ORIGIN_Y)
             .setScale(spr ? spr.scale : 1)
             .setInteractive({ useHandCursor: true })
-            .setDepth(b.x1 + b.y1 + 0.5);
+            .setDepth(b.x1 + b.y1 + DEPTH.BUILDING);
 
         buildingSprite.on('pointerdown', () => {
             if (b.id === 'shop') openShopModal(scene);
@@ -140,7 +141,7 @@ function create() {
 
         const label = scene.add.text(worldX, worldY - 110, b.name, {
             fontSize: '12px', fill: '#fff', backgroundColor: '#000000aa', padding: { x: 6, y: 4 }
-        }).setOrigin(0.5).setDepth(b.x1 + b.y1 + 0.6);
+        }).setOrigin(0.5).setDepth(b.x1 + b.y1 + DEPTH.BUILDING_LABEL);
         scene.worldGroup.add(label);
     });
 
@@ -153,7 +154,7 @@ function create() {
     const initPos = getTileCenterWorld(state.player.gridX, state.player.gridY);
     state.player.sprite = scene.add.sprite(initPos.x, initPos.y, 'farmer')
         .setOrigin(0.5, 0.8)
-        .setDepth(state.player.gridX + state.player.gridY + 0.8);
+        .setDepth(state.player.gridX + state.player.gridY + DEPTH.FARMER);
     scene.worldGroup.add(state.player.sprite);
 
     createUI(scene);

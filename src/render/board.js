@@ -1,6 +1,7 @@
 // Отрисовка поля: текстуры клеток и посадок по состоянию state.farmGrid, подсветка клетки под курсором.
 import { gridConfig } from '../config/world.js';
 import { getCellTextureKey } from '../config/cells.js';
+import { DEPTH } from '../config/depth.js';
 import { state } from '../state/gameState.js';
 
 // Рамка клетки под курсором; создаётся в create()
@@ -31,7 +32,7 @@ export function renderBoard() {
 }
 
 export function createHoverGraphics(scene) {
-    hoverGraphics = scene.add.graphics().setDepth(200);
+    hoverGraphics = scene.add.graphics().setDepth(DEPTH.HOVER);
     scene.worldGroup.add(hoverGraphics);
 }
 

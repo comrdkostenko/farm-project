@@ -19,6 +19,7 @@
 | `config/buildings.js` | ~20 | `BUILDINGS`, `getBuildingAt` |
 | `config/crops.js` | ~10 | `CROPS` |
 | `config/palette.js` | ~20 | `TILE_PALETTE` (цвета тайлов земли по ключу текстуры — по ним `preload()` генерирует текстуры), `BIOME_PALETTE` (основа воды и леса) |
+| `config/depth.js` | ~20 | `DEPTH` — слои отрисовки: добавки к `x + y` (`TILE`, `CROP`, `BUILDING`, `BUILDING_LABEL`, `FARMER`, `SIGN`, `FLOATING_TEXT`) и слои поверх мира (`CADASTRE`, `HOVER`, `TOOL_LABEL`) |
 | `config/cells.js` | ~30 | `CELL` — состояния клетки, `CELL_TEXTURE` — текстура земли по состоянию (сухая / политая), `getCellTextureKey(cell)` |
 | `state/gameState.js` | ~50 | Объект `state` (всё изменяемое состояние игры) и создание `farmGrid` |
 | `core/iso.js` | ~25 | `getTileCoords`, `getTileCenterWorld` — математика координат |
@@ -77,7 +78,7 @@ main            → всё
 ### Координаты
 - Клетка → мир: `getTileCenterWorld(x, y)`; верхний угол ромба: `originX + (x - y) * 32`, `originY + (x + y) * 16`.
 - Мир → клетка: `getTileCoords(worldX, worldY)`.
-- Глубина отрисовки: `x + y` (+0.5 посадка, +0.8 персонаж, +1 таблички).
+- Глубина отрисовки: `x + y + DEPTH.<слой>` (`config/depth.js`): посадка и здание +0.5, подпись здания +0.6, фермер +0.8, табличка +1, всплывающая надпись +2; поверх мира — кадастр 150, рамка под курсором и подпись инструмента 200. Чисел в `setDepth` в коде нет — только `DEPTH`.
 
 ### Известные слабые места
 - Рост идёт через `scene.time.addEvent` — таймеры не сохранить и не ускорить.
