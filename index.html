@@ -28,7 +28,13 @@
 <body>
     <div id="game-container"></div>
 
-<script>
+<script type="module">
+    import { gridConfig, getBiome, getOwnerType } from './src/config/world.js';
+    import { PARCELS, getParcelForTile } from './src/config/parcels.js';
+    import { BUILDINGS, getBuildingAt } from './src/config/buildings.js';
+    import { CROPS } from './src/config/crops.js';
+    import { getTileCoords, getTileCenterWorld } from './src/core/iso.js';
+
     const config = {
         type: Phaser.AUTO,
         width: window.innerWidth,
@@ -59,99 +65,6 @@
 
     let game;
     loadSprites().then(() => { game = new Phaser.Game(config); });
-
-    const gridConfig = {
-        width: 40,
-        height: 40,
-        tileWidth: 64,
-        tileHeight: 32,
-        originX: 0,
-        originY: 160
-    };
-
-    const PARCELS = [
-        {
-            id: 'player_start',
-            name: '🏡 Домашняя ферма',
-            owner: 'player',
-            price: 0,
-            x0: 4, y0: 4, x1: 13, y1: 13,
-            signPos: null
-        },
-        {
-            id: 'north_farm',
-            name: '🌾 Северное поле',
-            owner: 'npc',
-            price: 1200,
-            x0: 4, y0: 14, x1: 13, y1: 23,
-            signPos: { x: 8, y: 14 }
-        },
-        {
-            id: 'east_farm',
-            name: '🚜 Восточное поле',
-            owner: 'npc',
-            price: 1500,
-            x0: 14, y0: 4, x1: 23, y1: 13,
-            signPos: { x: 14, y: 8 }
-        },
-        {
-            id: 'south_farm',
-            name: '🌳 Южный луг',
-            owner: 'npc',
-            price: 2000,
-            x0: 14, y0: 14, x1: 23, y1: 23,
-            signPos: { x: 14, y: 14 }
-        }
-    ];
-
-    const ZONES = {
-        town: { x0: 26, y0: 18, x1: 32, y1: 24 }
-    };
-    const ROAD_COLS = [24, 25];
-    const ROAD_ROWS = [24, 25];
-
-    function getParcelForTile(x, y) {
-        return PARCELS.find(p => x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1) || null;
-    }
-
-    function getOwnerType(x, y) {
-        if (ROAD_COLS.includes(x) || ROAD_ROWS.includes(y)) return 'public';
-        const t = ZONES.town;
-        if (x >= t.x0 && x <= t.x1 && y >= t.y0 && y <= t.y1) return 'public';
-        const parcel = getParcelForTile(x, y);
-        if (parcel) return parcel.owner;
-        return 'public';
-    }
-
-    const WATER_ZONE = { x0: 0, y0: 0, x1: 1, y1: 39 };
-    const FOREST_ZONE = { x0: 26, y0: 4, x1: 35, y1: 15 };
-
-    function getBiome(x, y) {
-        const w = WATER_ZONE;
-        if (x >= w.x0 && x <= w.x1 && y >= w.y0 && y <= w.y1) return 'water';
-        const f = FOREST_ZONE;
-        if (x >= f.x0 && x <= f.x1 && y >= f.y0 && y <= f.y1) return 'forest';
-        return 'grass';
-    }
-
-    const BUILDINGS = [
-        {
-            id: 'shop', name: '🏪 Магазин семян',
-            x0: 27, y0: 19, x1: 28, y1: 20,
-            wall: '#8c5a2b', wallSide: '#66401c', roof: '#b23b3b'
-        },
-        {
-            id: 'market', name: '📦 Рынок',
-            x0: 29, y0: 19, x1: 30, y1: 20,
-            wall: '#3d6b8a', wallSide: '#2c4f66', roof: '#c98a2c'
-        }
-    ];
-
-    const CROPS = {
-        wheat: { name: 'Пшеница', icon: '🌾', type: 'field', growthTime: 3000, maxStage: 3, afterHarvestState: 5, seedPrice: 5, sellPrice: 12 },
-        carrot: { name: 'Морковь', icon: '🥕', type: 'vegetable', growthTime: 2500, maxStage: 3, afterHarvestState: 6, seedPrice: 8, sellPrice: 18 },
-        apple: { name: 'Яблоня', icon: '🍎', type: 'tree', growthTime: 4500, maxStage: 3, afterHarvestState: 2, seedPrice: 25, sellPrice: 16 }
-    };
 
     // Состояние игры
     let playerMoney = 1500;
@@ -986,37 +899,9 @@
         }
     }
 
-    function getTileCoords(worldX, worldY) {
-        const dx = worldX - gridConfig.originX;
-        const dy = worldY - gridConfig.originY;
-
-        const isoX = (dx / (gridConfig.tileWidth / 2) + dy / (gridConfig.tileHeight / 2)) / 2;
-        const isoY = (dy / (gridConfig.tileHeight / 2) - dx / (gridConfig.tileWidth / 2)) / 2;
-
-        const tileX = Math.floor(isoX);
-        const tileY = Math.floor(isoY);
-
-        if (tileX >= 0 && tileX < gridConfig.width && tileY >= 0 && tileY < gridConfig.height) {
-            return { x: tileX, y: tileY };
-        }
-        return null;
-    }
-
-    function getTileCenterWorld(x, y) {
-        const cx = gridConfig.originX + (x - y) * (gridConfig.tileWidth / 2);
-        const cy = gridConfig.originY + (x + y) * (gridConfig.tileHeight / 2);
-        return { x: cx, y: cy + gridConfig.tileHeight / 2 };
-    }
 
     function isPointerOverUI(pointer) {
         return pointer.y < 60 || pointer.y > window.innerHeight - 75;
-    }
-
-    function getBuildingAt(x, y) {
-        for (const b of BUILDINGS) {
-            if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) return b;
-        }
-        return null;
     }
 
     function renderBoard() {
