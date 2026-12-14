@@ -32,7 +32,7 @@
 | `render/cadastre.js` | ~65 | Кадастровый слой (`renderCadastralOverlay`, `clearCadastralOverlay`) и таблички «продаётся» (`renderParcelSigns`) |
 | `ui/hud.js` | ~200 | Объект `ui`, `createUI`, `repositionUI`, `updateInventoryUI`, `showWarning`, `spawnFloatingText`, `setTool`, `selectCrop`, `toggleGameDevMode`, `toggleCadastralLayer`, `isPointerOverUI`, `updatePlayerToolLabel` |
 | `ui/modals.js` | ~150 | Окна `openShopModal`, `openMarketModal`, `openParcelPurchaseModal`, `closeModal`, `isModalOpen`; общая основа окна `createModal` (затемнение, панель, заголовок, кнопка закрытия) |
-| `ui/theme.js` | ~60 | Тема интерфейса: `COLORS` (цвета панелей, кнопок, заголовков), `MODAL` (затемнение и панели окон), `TEXT` (стили надписей), `BUTTON` (стили кнопок). Новые цвета и стили интерфейса — сюда |
+| `ui/theme.js` | ~60 | Тема интерфейса: `COLORS` (цвета панелей, кнопок, заголовков), `MODAL` (затемнение и панели окон), `TEXT` (стили надписей, в том числе подписи здания для `main.js`), `BUTTON` (стили кнопок). Новые цвета и стили интерфейса — сюда |
 
 ### Направление зависимостей
 Кто кого может импортировать (стрелка — «импортирует»):
@@ -55,13 +55,13 @@ main            → всё
 
 ### Состояние
 - **`state`** (`state/gameState.js`) — всё, что меняется во время игры: `money`, `gameMode`, `currentTool`, `selectedCropType`, `isCadastralLayerActive`, `inventory`, `farmGrid`, `player` (фермер). Импортированную переменную в ES-модуле нельзя переприсвоить, а поле объекта можно: `state.money -= 10` работает из любого модуля. Новые изменяемые значения добавлять сюда же.
-- **Новое окно** строится через `createModal(scene, { width, height, theme, title, titleY, closeY, … })` в `ui/modals.js`: она закрывает прежнее окно, добавляет новое в `uiGroup` и в `ui.activeModalContainer`; вызывающий добавляет только содержимое.
+- **Новое окно** строится через `createModal(scene, { width, height, theme, title, titleY, closeY, … }, container => { … })` в `ui/modals.js`: она закрывает прежнее окно, строит затемнение, панель и заголовок, вызывает переданную функцию (та добавляет содержимое в `container`), последней добавляет кнопку закрытия — она всегда поверх содержимого — и запоминает окно в `uiGroup` и `ui.activeModalContainer`.
 - **`ui`** (`ui/hud.js`) — ссылки на объекты интерфейса (`statusText`, `inventoryText`, `warningText`, кнопки, `toolbarButtons`, `cropSubmenuGroup`, `playerToolLabel`, `activeModalContainer`).
 - Графика слоёв живёт внутри своего модуля: `hoverGraphics` — `render/board.js`, `cadastralGraphics` и таблички — `render/cadastre.js`, состояние перетаскивания — `systems/camera.js`.
 - Исключения, оставшиеся от прототипа: `gridConfig.originX` выставляется в `create()` по ширине экрана; `parcel.owner` в `PARCELS` меняется при покупке участка. При сохранении игры владельцев участков придётся сохранять отдельно.
 
 ### Клетка `state.farmGrid[y][x]`
-`state` — одно из `CELL` (`config/cells.js`): `GRASS` 0, `PLOWED` 1, `CULTIVATED` 2, `STUBBLE` 5, `HARVESTED_BED` 6; в коде только имена, не числа, `owner`, `parcelId`, `biome`, `building`, `isBuilding`, `isWatered`, `crop`, ссылки на спрайты `tileSprite`, `cropSprite`.
+`state` — одно из `CELL` (`config/cells.js`: `GRASS`, `PLOWED`, `CULTIVATED`, `STUBBLE`, `HARVESTED_BED`; числа — только там, в коде пишутся имена), `owner`, `parcelId`, `biome`, `building`, `isBuilding`, `isWatered`, `crop`, ссылки на спрайты `tileSprite`, `cropSprite`.
 
 ### 2.5D-спрайты
 - Исходники: `art/blender/*.py` (одна модель = один скрипт, общие камера/свет/материалы — `iso_common.py`).
@@ -79,7 +79,7 @@ main            → всё
 ### Координаты
 - Клетка → мир: `getTileCenterWorld(x, y)`; верхний угол ромба: `originX + (x - y) * 32`, `originY + (x + y) * 16`.
 - Мир → клетка: `getTileCoords(worldX, worldY)`.
-- Глубина отрисовки: `x + y + DEPTH.<слой>` (`config/depth.js`): посадка и здание +0.5, подпись здания +0.6, фермер +0.8, табличка +1, всплывающая надпись +2; поверх мира — кадастр 150, рамка под курсором и подпись инструмента 200. Чисел в `setDepth` в коде нет — только `DEPTH`.
+- Глубина отрисовки: объект на клетке — `x + y + DEPTH.<слой>`, слои поверх мира (кадастр, рамка под курсором, подпись инструмента) — фиксированные `DEPTH.<слой>`. Значения и порядок слоёв — только в `config/depth.js`; чисел в `setDepth` в коде нет.
 
 ### Известные слабые места
 - Рост идёт через `scene.time.addEvent` — таймеры не сохранить и не ускорить.
