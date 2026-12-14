@@ -1,6 +1,7 @@
 // Интерфейс поверх игры (uiCam): верхняя панель, инвентарь, предупреждения, панель инструментов.
 import { CROPS } from '../config/crops.js';
 import { DEPTH } from '../config/depth.js';
+import { TOOLS, toolLabel } from '../config/tools.js';
 import { getTileCenterWorld } from '../core/iso.js';
 import { state } from '../state/gameState.js';
 import { clearCadastralOverlay } from '../render/cadastre.js';
@@ -29,7 +30,7 @@ export function createUI(scene) {
     ui.topBarBg = scene.add.rectangle(w / 2, 28, w, 56, COLORS.panelBg, COLORS.panelAlpha);
     scene.uiGroup.add(ui.topBarBg);
 
-    ui.statusText = scene.add.text(20, 20, 'Инструмент: 🚜 Вспашка', TEXT.status);
+    ui.statusText = scene.add.text(20, 20, `Инструмент: ${toolLabel(state.currentTool)}`, TEXT.status);
     scene.uiGroup.add(ui.statusText);
 
     ui.inventoryText = scene.add.text(w - 20, 18, '', TEXT.inventory).setOrigin(1, 0);
@@ -69,34 +70,29 @@ export function createUI(scene) {
     cropKeys.forEach((key, idx) => {
         const crop = CROPS[key];
         const btnX = w / 2 - 110 + idx * 110;
-        const btn = scene.add.text(btnX, 0, `${crop.icon} ${crop.name}`, BUTTON.crop).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        const btn = scene.add.text(btnX, 0, `${crop.icon} ${crop.name}`, BUTTON.crop)
+            .setOrigin(0.5).setInteractive({ useHandCursor: true });
 
         btn.on('pointerdown', () => selectCrop(key));
         ui.cropSubmenuGroup.add(btn);
     });
 
-    const tools = [
-        { id: 'plow', label: '🚜 Вспашка' },
-        { id: 'cultivate', label: '⚙️ Культивация' },
-        { id: 'plant', label: '🌱 Посев' },
-        { id: 'water', label: '💧 Полив' },
-        { id: 'harvest', label: '🌾 Сбор' },
-        { id: 'uproot', label: '🪓 Расчистка' }
-    ];
+    const tools = Object.keys(TOOLS);
 
     ui.toolbarButtons = [];
     const spacing = Math.min(120, (w - 40) / tools.length);
     const startX = w / 2 - ((tools.length - 1) * spacing) / 2;
 
-    tools.forEach((t, i) => {
-        const btn = scene.add.text(startX + i * spacing, h - 35, t.label, BUTTON.tool).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    tools.forEach((id, i) => {
+        const btn = scene.add.text(startX + i * spacing, h - 35, toolLabel(id), BUTTON.tool)
+            .setOrigin(0.5).setInteractive({ useHandCursor: true });
 
-        btn.on('pointerdown', () => setTool(scene, t.id, t.label));
+        btn.on('pointerdown', () => setTool(scene, id));
         scene.uiGroup.add(btn);
         ui.toolbarButtons.push(btn);
     });
 
-    ui.playerToolLabel = scene.add.text(0, 0, '🚜 Вспашка', TEXT.toolLabel).setOrigin(0.5).setDepth(DEPTH.TOOL_LABEL);
+    ui.playerToolLabel = scene.add.text(0, 0, toolLabel(state.currentTool), TEXT.toolLabel).setOrigin(0.5).setDepth(DEPTH.TOOL_LABEL);
     scene.worldGroup.add(ui.playerToolLabel);
 }
 
@@ -142,32 +138,28 @@ export function spawnFloatingText(scene, tileX, tileY, text, color) {
     });
 }
 
-export function setTool(scene, tool, label) {
+export function setTool(scene, tool) {
     if (state.gameMode === 'game' && state.player.isMoving) {
         showWarning(scene, '⏳ Нельзя менять инструмент, пока персонаж в пути!');
         return;
     }
     state.currentTool = tool;
 
-    const toolIcons = {
-        plow: '🚜 Вспашка',
-        cultivate: '⚙️ Культивация',
-        plant: `🌱 Посев (${CROPS[state.selectedCropType].name})`,
-        water: '💧 Полив',
-        harvest: '🌾 Сбор',
-        uproot: '🪓 Расчистка'
-    };
+    // У посева в подписи — выбранная культура
+    const label = (tool === 'plant')
+        ? `${toolLabel('plant')} (${CROPS[state.selectedCropType].name})`
+        : toolLabel(tool);
 
-    ui.statusText.setText(`Инструмент: ${toolIcons[tool]}`);
-    if (ui.playerToolLabel) ui.playerToolLabel.setText(toolIcons[tool]);
+    ui.statusText.setText(`Инструмент: ${label}`);
+    if (ui.playerToolLabel) ui.playerToolLabel.setText(label);
     ui.cropSubmenuGroup.setVisible(tool === 'plant');
 }
 
 export function selectCrop(cropKey) {
     state.selectedCropType = cropKey;
-    const toolName = `🌱 Посев (${CROPS[cropKey].name})`;
+    const toolName = `${toolLabel('plant')} (${CROPS[cropKey].name})`;
     ui.statusText.setText(`Инструмент: ${toolName}`);
-    if (ui.playerToolLabel) ui.playerToolLabel.setText(`🌱 ${CROPS[cropKey].name}`);
+    if (ui.playerToolLabel) ui.playerToolLabel.setText(`${TOOLS.plant.icon} ${CROPS[cropKey].name}`);
 }
 
 export function toggleGameDevMode(scene) {
