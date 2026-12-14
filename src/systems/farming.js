@@ -2,6 +2,8 @@
 // systems не импортирует ui и render: функции интерфейса и отрисовки
 // (предупреждения, всплывающий текст, окна, renderBoard) подключает main.js через initFarming().
 import { CROPS } from '../config/crops.js';
+import { CELL } from '../config/cells.js';
+import { TOOLS, toolDoneText } from '../config/tools.js';
 import { getParcelForTile } from '../config/parcels.js';
 import { state } from '../state/gameState.js';
 
@@ -43,32 +45,32 @@ export function executeTileAction(scene, x, y) {
 
     // Выполнение инструментов на земле игрока
     if (state.currentTool === 'plow') {
-        // Вспахать можно только дикую траву (0), стерню после зерна (5) или убранную грядку (6)
-        if (cell.state === 0 || cell.state === 5 || cell.state === 6) {
-            cell.state = 1;
+        // Вспахать можно только дикую траву, стерню после зерна или убранную грядку
+        if (cell.state === CELL.GRASS || cell.state === CELL.STUBBLE || cell.state === CELL.HARVESTED_BED) {
+            cell.state = CELL.PLOWED;
             cell.isWatered = false;
-            hooks.spawnFloatingText(scene, x, y, '🚜 Вспахано', '#d4a373');
+            hooks.spawnFloatingText(scene, x, y, toolDoneText('plow'), TOOLS.plow.doneColor);
             hooks.renderBoard();
-        } else if (cell.state === 1) {
+        } else if (cell.state === CELL.PLOWED) {
             hooks.showWarning(scene, 'Земля уже вспахана!');
-        } else if (cell.state === 2) {
+        } else if (cell.state === CELL.CULTIVATED) {
             hooks.showWarning(scene, 'Земля уже прокультивирована!');
         }
     } else if (state.currentTool === 'cultivate') {
         // ТЕПЕРЬ ПОСЛЕ УБОРКИ ПОЛЕ НЕЛЬЗЯ СРАЗУ КУЛЬТИВИРОВАТЬ! Нужно сначала снова вспахать.
-        if (cell.state === 1) {
+        if (cell.state === CELL.PLOWED) {
             resetCropTimer(cell);
-            cell.state = 2;
+            cell.state = CELL.CULTIVATED;
             cell.crop = null;
-            hooks.spawnFloatingText(scene, x, y, '⚙️ Культивировано', '#a3b18a');
+            hooks.spawnFloatingText(scene, x, y, toolDoneText('cultivate'), TOOLS.cultivate.doneColor);
             hooks.renderBoard();
-        } else if (cell.state === 5 || cell.state === 6) {
+        } else if (cell.state === CELL.STUBBLE || cell.state === CELL.HARVESTED_BED) {
             hooks.showWarning(scene, '⚠️ После сбора урожая поле нужно снова ВСПАХАТЬ плугом!');
         } else {
             hooks.showWarning(scene, 'Сначала вспашите необработанную землю!');
         }
     } else if (state.currentTool === 'plant') {
-        if (cell.state !== 2) {
+        if (cell.state !== CELL.CULTIVATED) {
             hooks.showWarning(scene, 'Для посева земля должна быть прокультивирована!');
             return;
         }
@@ -93,10 +95,10 @@ export function executeTileAction(scene, x, y) {
             timer: null
         };
 
-        hooks.spawnFloatingText(scene, x, y, `🌱 ${cropData.name}`, '#52b788');
+        hooks.spawnFloatingText(scene, x, y, `${TOOLS.plant.icon} ${cropData.name}`, TOOLS.plant.doneColor);
         hooks.renderBoard();
 
-        const growthDelay = cell.isWatered ? cropData.growthTime * 0.6 : cropData.growthTime;
+        const growthDelay = getGrowthDelay(cell, cropData);
         cell.crop.timer = scene.time.addEvent({
             delay: growthDelay,
             callback: () => advanceCropStage(scene, x, y)
@@ -104,7 +106,7 @@ export function executeTileAction(scene, x, y) {
     } else if (state.currentTool === 'water') {
         if (!cell.isWatered) {
             cell.isWatered = true;
-            hooks.spawnFloatingText(scene, x, y, '💧 Полито', '#48cae4');
+            hooks.spawnFloatingText(scene, x, y, toolDoneText('water'), TOOLS.water.doneColor);
             hooks.renderBoard();
         } else {
             hooks.showWarning(scene, 'Участок уже полит!');
@@ -116,10 +118,10 @@ export function executeTileAction(scene, x, y) {
             state.inventory.harvest[type]++;
             hooks.updateInventoryUI();
 
-            hooks.spawnFloatingText(scene, x, y, `+1 ${cropData.icon} ${cropData.name}`, '#ffb703');
+            hooks.spawnFloatingText(scene, x, y, `+1 ${cropData.icon} ${cropData.name}`, TOOLS.harvest.doneColor);
             resetCropTimer(cell);
             cell.crop = null;
-            // После сбора поле переходит в стерню (5) или грядку (6) и требует повторной вспашки
+            // После сбора поле переходит в состояние культуры (стерня / грядка) и требует повторной вспашки
             cell.state = cropData.afterHarvestState;
             hooks.renderBoard();
         } else {
@@ -128,9 +130,9 @@ export function executeTileAction(scene, x, y) {
     } else if (state.currentTool === 'uproot') {
         resetCropTimer(cell);
         cell.crop = null;
-        cell.state = 0;
+        cell.state = CELL.GRASS;
         cell.isWatered = false;
-        hooks.spawnFloatingText(scene, x, y, '🪓 Очищено', '#e63946');
+        hooks.spawnFloatingText(scene, x, y, toolDoneText('uproot'), TOOLS.uproot.doneColor);
         hooks.renderBoard();
     }
 }
@@ -142,13 +144,18 @@ function advanceCropStage(scene, x, y) {
         hooks.renderBoard();
         if (cell.crop.stage < cell.crop.maxStage) {
             const cropData = CROPS[cell.crop.type];
-            const growthDelay = cell.isWatered ? cropData.growthTime * 0.6 : cropData.growthTime;
+            const growthDelay = getGrowthDelay(cell, cropData);
             cell.crop.timer = scene.time.addEvent({
                 delay: growthDelay,
                 callback: () => advanceCropStage(scene, x, y)
             });
         }
     }
+}
+
+// Время одной стадии роста: на политой клетке — с множителем полива из конфига
+function getGrowthDelay(cell, cropData) {
+    return cell.isWatered ? cropData.growthTime * TOOLS.water.growthTimeFactor : cropData.growthTime;
 }
 
 function resetCropTimer(cell) {

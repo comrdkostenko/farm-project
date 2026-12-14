@@ -19,16 +19,16 @@
 | 🍎 Яблоня | `apple` | ✅ | дерево (`tree`); параметры — в конфиге. Повторное плодоношение — план (B1) | `src/config/crops.js` → `CROPS.apple` |
 
 ## Инструменты
-Ручные, есть с начала игры. Правила — GDD §5.
+Ручные, есть с начала игры. Правила — GDD §5. Подписи, иконки и надписи после действия — `TOOLS` в `src/config/tools.js`.
 
 | Название | id | Статус | Ключевые параметры | Где в коде |
 |---|---|---|---|---|
-| 🚜 Вспашка | `plow` | ✅ | — | `src/systems/farming.js` → `executeTileAction`; кнопка — `src/ui/hud.js` |
-| ⚙️ Культивация | `cultivate` | ✅ | — | там же |
-| 🌱 Посев | `plant` | ✅ | тратит семя выбранной культуры | там же; выбор культуры — `selectCrop` в `src/ui/hud.js` |
-| 💧 Полив | `water` | ✅ | коэффициент времени стадии при поливе — пока прямо в коде, не в конфиге (см. BUGS, техдолг) | `src/systems/farming.js` → `executeTileAction`, `resetCropTimer` |
-| 🌾 Сбор | `harvest` | ✅ | состояние клетки после сбора — у культуры (`afterHarvestState`) | `src/systems/farming.js` → `executeTileAction` |
-| 🪓 Расчистка | `uproot` | ✅ | — | там же |
+| 🚜 Вспашка | `plow` | ✅ | подпись, иконка, надпись после действия — в конфиге | `src/config/tools.js` → `TOOLS.plow`; действие — `src/systems/farming.js` → `executeTileAction` |
+| ⚙️ Культивация | `cultivate` | ✅ | — | `src/config/tools.js` → `TOOLS.cultivate`; действие — там же |
+| 🌱 Посев | `plant` | ✅ | тратит семя выбранной культуры | `src/config/tools.js` → `TOOLS.plant`; действие — там же; выбор культуры — `selectCrop` в `src/ui/hud.js` |
+| 💧 Полив | `water` | ✅ | множитель времени стадии роста на политой клетке — в конфиге (`growthTimeFactor`) | `src/config/tools.js` → `TOOLS.water`; действие — `src/systems/farming.js` → `executeTileAction`, время стадии — `getGrowthDelay` |
+| 🌾 Сбор | `harvest` | ✅ | состояние клетки после сбора — у культуры (`afterHarvestState`, значения — `CELL` в `src/config/cells.js`) | `src/config/tools.js` → `TOOLS.harvest`; действие — `src/systems/farming.js` → `executeTileAction` |
+| 🪓 Расчистка | `uproot` | ✅ | — | `src/config/tools.js` → `TOOLS.uproot`; действие — там же |
 
 ## Техника
 Правила (захват, топливо, износ, ТО, бренды) — GDD-future §9; скорости переводятся в клетки по GDD-future §7а.

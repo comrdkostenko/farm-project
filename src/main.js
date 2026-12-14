@@ -4,6 +4,8 @@
 import { gridConfig, getBiome, getOwnerType } from './config/world.js';
 import { getParcelForTile } from './config/parcels.js';
 import { BUILDINGS, getBuildingAt } from './config/buildings.js';
+import { TILE_PALETTE } from './config/palette.js';
+import { DEPTH } from './config/depth.js';
 import { getTileCoords, getTileCenterWorld } from './core/iso.js';
 import { state } from './state/gameState.js';
 import { BUILD_CANVAS_W, BUILD_CANVAS_H, BUILD_ORIGIN_Y, generateTexture, drawIsoTile, drawWaterTile, drawForestTile,
@@ -16,6 +18,7 @@ import { setupCameraControls } from './systems/camera.js';
 import { createUI, repositionUI, updateInventoryUI, showWarning, spawnFloatingText,
          isPointerOverUI, updatePlayerToolLabel } from './ui/hud.js';
 import { openShopModal, openMarketModal, openParcelPurchaseModal, isModalOpen } from './ui/modals.js';
+import { TEXT } from './ui/theme.js';
 
 // systems/farming.js не импортирует ui и render — передаём нужные функции
 initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderBoard,
@@ -53,13 +56,9 @@ let game;
 loadSprites().then(() => { game = new Phaser.Game(config); });
 
 function preload() {
-    generateTexture(this, 'tile_grass', drawIsoTile('#4e8b32', '#3d7224'));
-    generateTexture(this, 'tile_plowed', drawIsoTile('#5c3a21', '#422814'));
-    generateTexture(this, 'tile_cultivated', drawIsoTile('#8c5a2b', '#6b421d'));
-    generateTexture(this, 'tile_watered', drawIsoTile('#2b4763', '#1b2f42'));
-    generateTexture(this, 'tile_stubble', drawIsoTile('#bfa143', '#947a2d'));
-    generateTexture(this, 'tile_harvested_veg', drawIsoTile('#704214', '#4a2c0d'));
-    generateTexture(this, 'tile_public', drawIsoTile('#7a7a7a', '#5c5c5c'));
+    Object.entries(TILE_PALETTE).forEach(([key, c]) => {
+        generateTexture(this, key, drawIsoTile(c.top, c.side));
+    });
 
     generateTexture(this, 'biome_water', drawWaterTile());
     generateTexture(this, 'biome_forest', drawForestTile());
@@ -100,13 +99,13 @@ function create() {
             else if (owner === 'public') groundKey = 'tile_public';
             else groundKey = 'tile_grass';
 
-            const tileSprite = scene.add.sprite(cx, cy, groundKey).setOrigin(0.5, 0).setDepth(x + y);
+            const tileSprite = scene.add.sprite(cx, cy, groundKey).setOrigin(0.5, 0).setDepth(x + y + DEPTH.TILE);
             scene.worldGroup.add(tileSprite);
 
             let cropSprite = scene.add.sprite(cx, cy + gridConfig.tileHeight / 2, 'tile_grass')
                 .setOrigin(0.5, 0.333)
                 .setVisible(false)
-                .setDepth(x + y + 0.5);
+                .setDepth(x + y + DEPTH.CROP);
             scene.worldGroup.add(cropSprite);
 
             state.farmGrid[y][x].owner = owner;
@@ -132,7 +131,7 @@ function create() {
             .setOrigin(spr ? spr.originX : 0.5, spr ? spr.originY : BUILD_ORIGIN_Y)
             .setScale(spr ? spr.scale : 1)
             .setInteractive({ useHandCursor: true })
-            .setDepth(b.x1 + b.y1 + 0.5);
+            .setDepth(b.x1 + b.y1 + DEPTH.BUILDING);
 
         buildingSprite.on('pointerdown', () => {
             if (b.id === 'shop') openShopModal(scene);
@@ -141,9 +140,8 @@ function create() {
 
         scene.worldGroup.add(buildingSprite);
 
-        const label = scene.add.text(worldX, worldY - 110, b.name, {
-            fontSize: '12px', fill: '#fff', backgroundColor: '#000000aa', padding: { x: 6, y: 4 }
-        }).setOrigin(0.5).setDepth(b.x1 + b.y1 + 0.6);
+        const label = scene.add.text(worldX, worldY - 110, b.name, TEXT.buildingLabel)
+            .setOrigin(0.5).setDepth(b.x1 + b.y1 + DEPTH.BUILDING_LABEL);
         scene.worldGroup.add(label);
     });
 
@@ -156,7 +154,7 @@ function create() {
     const initPos = getTileCenterWorld(state.player.gridX, state.player.gridY);
     state.player.sprite = scene.add.sprite(initPos.x, initPos.y, 'farmer')
         .setOrigin(0.5, 0.8)
-        .setDepth(state.player.gridX + state.player.gridY + 0.8);
+        .setDepth(state.player.gridX + state.player.gridY + DEPTH.FARMER);
     scene.worldGroup.add(state.player.sprite);
 
     createUI(scene);

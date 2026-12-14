@@ -18,16 +18,21 @@
 | `config/parcels.js` | ~40 | `PARCELS`, `getParcelForTile` |
 | `config/buildings.js` | ~20 | `BUILDINGS`, `getBuildingAt` |
 | `config/crops.js` | ~10 | `CROPS` |
+| `config/palette.js` | ~20 | `TILE_PALETTE` (цвета тайлов земли по ключу текстуры — по ним `preload()` генерирует текстуры), `BIOME_PALETTE` (основа воды и леса) |
+| `config/tools.js` | ~25 | `TOOLS` — ручные инструменты: подпись, иконка, всплывающая надпись после действия и её цвет; порядок ключей = порядок кнопок; `water.growthTimeFactor` — множитель времени роста на политой клетке. `toolLabel(id)`, `toolDoneText(id)` |
+| `config/depth.js` | ~20 | `DEPTH` — слои отрисовки: добавки к `x + y` (`TILE`, `CROP`, `BUILDING`, `BUILDING_LABEL`, `FARMER`, `SIGN`, `FLOATING_TEXT`) и слои поверх мира (`CADASTRE`, `HOVER`, `TOOL_LABEL`) |
+| `config/cells.js` | ~30 | `CELL` — состояния клетки, `CELL_TEXTURE` — текстура земли по состоянию (сухая / политая), `getCellTextureKey(cell)` |
 | `state/gameState.js` | ~50 | Объект `state` (всё изменяемое состояние игры) и создание `farmGrid` |
 | `core/iso.js` | ~25 | `getTileCoords`, `getTileCenterWorld` — математика координат |
-| `systems/farming.js` | ~160 | `executeTileAction` (вся логика инструментов), рост: `advanceCropStage`, `resetCropTimer` |
+| `systems/farming.js` | ~160 | `executeTileAction` (вся логика инструментов), рост: `advanceCropStage`, `resetCropTimer`, `getGrowthDelay` (время стадии с учётом полива) |
 | `systems/character.js` | ~40 | `moveFarmerToAndExecute`, `updateFarmerMovement` (шаг движения из `update()`) |
 | `systems/camera.js` | ~45 | `setupCameraControls`: перетаскивание, зум колесом, клик по клетке |
 | `render/textures.js` | ~180 | `generateTexture`, функции `draw*`, `generate*Texture`, константы `BUILD_*` |
 | `render/board.js` | ~60 | `renderBoard`, рамка клетки под курсором (`createHoverGraphics`, `clearHover`, `drawHover`) |
 | `render/cadastre.js` | ~65 | Кадастровый слой (`renderCadastralOverlay`, `clearCadastralOverlay`) и таблички «продаётся» (`renderParcelSigns`) |
-| `ui/hud.js` | ~220 | Объект `ui`, `createUI`, `repositionUI`, `updateInventoryUI`, `showWarning`, `spawnFloatingText`, `setTool`, `selectCrop`, `toggleGameDevMode`, `toggleCadastralLayer`, `isPointerOverUI`, `updatePlayerToolLabel` |
-| `ui/modals.js` | ~180 | Окна `openShopModal`, `openMarketModal`, `openParcelPurchaseModal`, `closeModal`, `isModalOpen` |
+| `ui/hud.js` | ~200 | Объект `ui`, `createUI`, `repositionUI`, `updateInventoryUI`, `showWarning`, `spawnFloatingText`, `setTool`, `selectCrop`, `toggleGameDevMode`, `toggleCadastralLayer`, `isPointerOverUI`, `updatePlayerToolLabel` |
+| `ui/modals.js` | ~150 | Окна `openShopModal`, `openMarketModal`, `openParcelPurchaseModal`, `closeModal`, `isModalOpen`; общая основа окна `createModal` (затемнение, панель, заголовок, кнопка закрытия) |
+| `ui/theme.js` | ~60 | Тема интерфейса: `COLORS` (цвета панелей, кнопок, заголовков), `MODAL` (затемнение и панели окон), `TEXT` (стили надписей, в том числе подписи здания для `main.js`), `BUTTON` (стили кнопок). Новые цвета и стили интерфейса — сюда |
 
 ### Направление зависимостей
 Кто кого может импортировать (стрелка — «импортирует»):
@@ -36,13 +41,13 @@ config          → только другие config
 state           → config
 core            → config
 systems, render → config, state, core
-ui              → render, state, core, config (не systems)
+ui              → render, state, core, config (не systems); внутри ui — hud, theme
 main            → всё
 ```
 - `config` — нижний слой: импортирует только другие конфиги (`world.js` → `parcels.js`).
 - `state` → config; `core` → config.
 - `systems` и `render` → config, state, core (systems может импортировать другую систему: `character` → `farming`).
-- `ui` → render, state, core, config; systems не импортирует — связь ui и systems только через колбэки из `main.js`. `main` связывает всё.
+- `ui` → render, state, core, config и другие ui (`modals` → `hud`, `theme`); systems не импортирует — связь ui и systems только через колбэки из `main.js`. `main` связывает всё.
 - Циклических импортов нет. Если нижнему слою нужно вызвать верхний, это делается через параметр или колбэк, а не через импорт:
   - `initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderBoard, open*Modal })` — `main.js` передаёт в `systems/farming.js` функции интерфейса и отрисовки;
   - `setupCameraControls(scene, { isPointerOverUI, isModalOpen, onTileClick })` — камера не знает, что делает клик по клетке;
@@ -50,12 +55,13 @@ main            → всё
 
 ### Состояние
 - **`state`** (`state/gameState.js`) — всё, что меняется во время игры: `money`, `gameMode`, `currentTool`, `selectedCropType`, `isCadastralLayerActive`, `inventory`, `farmGrid`, `player` (фермер). Импортированную переменную в ES-модуле нельзя переприсвоить, а поле объекта можно: `state.money -= 10` работает из любого модуля. Новые изменяемые значения добавлять сюда же.
+- **Новое окно** строится через `createModal(scene, { width, height, theme, title, titleY, closeY, … }, container => { … })` в `ui/modals.js`: она закрывает прежнее окно, строит затемнение, панель и заголовок, вызывает переданную функцию (та добавляет содержимое в `container`), последней добавляет кнопку закрытия — она всегда поверх содержимого — и запоминает окно в `uiGroup` и `ui.activeModalContainer`.
 - **`ui`** (`ui/hud.js`) — ссылки на объекты интерфейса (`statusText`, `inventoryText`, `warningText`, кнопки, `toolbarButtons`, `cropSubmenuGroup`, `playerToolLabel`, `activeModalContainer`).
 - Графика слоёв живёт внутри своего модуля: `hoverGraphics` — `render/board.js`, `cadastralGraphics` и таблички — `render/cadastre.js`, состояние перетаскивания — `systems/camera.js`.
 - Исключения, оставшиеся от прототипа: `gridConfig.originX` выставляется в `create()` по ширине экрана; `parcel.owner` в `PARCELS` меняется при покупке участка. При сохранении игры владельцев участков придётся сохранять отдельно.
 
 ### Клетка `state.farmGrid[y][x]`
-`state` (0 трава, 1 вспахано, 2 культивировано, 5 стерня, 6 грядка после сбора), `owner`, `parcelId`, `biome`, `building`, `isBuilding`, `isWatered`, `crop`, ссылки на спрайты `tileSprite`, `cropSprite`.
+`state` — одно из `CELL` (`config/cells.js`: `GRASS`, `PLOWED`, `CULTIVATED`, `STUBBLE`, `HARVESTED_BED`; числа — только там, в коде пишутся имена), `owner`, `parcelId`, `biome`, `building`, `isBuilding`, `isWatered`, `crop`, ссылки на спрайты `tileSprite`, `cropSprite`.
 
 ### 2.5D-спрайты
 - Исходники: `art/blender/*.py` (одна модель = один скрипт, общие камера/свет/материалы — `iso_common.py`).
@@ -73,7 +79,7 @@ main            → всё
 ### Координаты
 - Клетка → мир: `getTileCenterWorld(x, y)`; верхний угол ромба: `originX + (x - y) * 32`, `originY + (x + y) * 16`.
 - Мир → клетка: `getTileCoords(worldX, worldY)`.
-- Глубина отрисовки: `x + y` (+0.5 посадка, +0.8 персонаж, +1 таблички).
+- Глубина отрисовки: объект на клетке — `x + y + DEPTH.<слой>`, слои поверх мира (кадастр, рамка под курсором, подпись инструмента) — фиксированные `DEPTH.<слой>`. Значения и порядок слоёв — только в `config/depth.js`; чисел в `setDepth` в коде нет.
 
 ### Известные слабые места
 - Рост идёт через `scene.time.addEvent` — таймеры не сохранить и не ускорить.

@@ -1,4 +1,5 @@
 // Фермер: идёт к выбранной клетке и по прибытии выполняет действие инструмента.
+import { DEPTH } from '../config/depth.js';
 import { getTileCenterWorld } from '../core/iso.js';
 import { state } from '../state/gameState.js';
 import { executeTileAction } from './farming.js';
@@ -21,7 +22,7 @@ export function updateFarmerMovement(scene) {
             state.player.gridX = state.player.targetX;
             state.player.gridY = state.player.targetY;
             state.player.isMoving = false;
-            state.player.sprite.setDepth(state.player.gridX + state.player.gridY + 0.8);
+            state.player.sprite.setDepth(state.player.gridX + state.player.gridY + DEPTH.FARMER);
 
             if (state.player.pendingAction) {
                 const act = state.player.pendingAction;
