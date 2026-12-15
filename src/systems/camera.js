@@ -77,7 +77,10 @@ export function setupCameraControls(scene, { isModalOpen, onTileClick }) {
 
     scene.input.on('pointerup', (pointer) => {
         if (!gesture.pointers.has(pointer.id)) return;
-        const isTap = gesture.mode === MODE.TOUCH;
+        // Прерванное касание (touchcancel: жест «назад» с края, шторка, звонок) Phaser 4.3 присылает как
+        // pointerup — это не клик. pointer.wasCanceled не годится: в 4.3 он не сбрасывается
+        const isCanceled = pointer.event?.type === 'touchcancel';
+        const isTap = gesture.mode === MODE.TOUCH && !isCanceled;
         const target = gesture.target;
         releasePointer(pointer.id);
         if (!isTap || isModalOpen()) return;
