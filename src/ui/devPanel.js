@@ -1,9 +1,11 @@
-// DEV-панель для замеров и тестов: FPS, число объектов сцены, +монеты, сброс сохранения.
+// DEV-панель для замеров и тестов: FPS, число объектов сцены, игровое время и его скорость,
+// +монеты, сброс сохранения.
 // Сделана на HTML поверх canvas, а не объектами Phaser: не попадает в счётчик объектов,
 // не зависит от камер и uiGroup (B16). Стили — #dev-panel и #dev-toggle в index.html.
 // Включение: клавиша ` (на русской раскладке — «ё», ловим по e.code) или кнопка DEV,
 // которая показывается только при параметре ?dev в адресе (для телефона).
 import { state } from '../state/gameState.js';
+import { TIME } from '../config/time.js';
 import { showWarning, updateInventoryUI } from './hud.js';
 
 const UPDATE_MS = 500;      // цифры обновляются раз в 0,5 с, а не каждый кадр
@@ -14,6 +16,7 @@ const ADD_MONEY = 100;
 // Внутреннее состояние панели (не игры) — как состояние перетаскивания в systems/camera.js
 const dev = {
     scene: null,
+    clock: null,            // функции часов из main.js: { setSpeed, skipTime, getDayTime } (ui не импортирует systems)
     root: null,             // <div id="dev-panel">
     fields: {},             // элементы, в которые пишутся цифры
     visible: false,
@@ -24,8 +27,9 @@ const dev = {
     history: []             // [{ fps, worst }] последних окон — на 5 с
 };
 
-export function createDevPanel(scene) {
+export function createDevPanel(scene, clock) {
     dev.scene = scene;
+    dev.clock = clock;
     dev.root = buildPanel();
     document.body.appendChild(dev.root);
 
@@ -50,6 +54,7 @@ export function toggleDevPanel() {
     if (dev.visible) {
         resetMeasure();
         writeStatic();
+        writeClock();
         dev.scene.events.on('update', onFrame);
     } else {
         dev.scene.events.off('update', onFrame);
@@ -66,6 +71,11 @@ function buildPanel() {
         <div>Худший кадр за 5 с: <b data-f="worst">—</b> мс</div>
         <div>Объектов в сцене: <b data-f="objects">—</b> (видимых <b data-f="visible">—</b>)</div>
         <div class="dev-muted" data-f="info"></div>
+        <div>Игровое время: <b data-f="clock">—</b></div>
+        <div class="dev-buttons">
+            ${TIME.devSpeeds.map(v => `<button data-speed="${v}">${speedLabel(v)}</button>`).join('')}
+            <button data-a="skip">+1 игровой час</button>
+        </div>
         <div class="dev-buttons">
             <button data-a="money">+${ADD_MONEY} 🪙</button>
             <button data-a="reset">Сбросить сохранение</button>
@@ -73,6 +83,13 @@ function buildPanel() {
     root.querySelectorAll('[data-f]').forEach(el => { dev.fields[el.dataset.f] = el; });
     root.querySelector('[data-a="money"]').addEventListener('click', addMoney);
     root.querySelector('[data-a="reset"]').addEventListener('click', resetSave);
+    root.querySelectorAll('[data-speed]').forEach(btn => {
+        btn.addEventListener('click', () => { dev.clock.setSpeed(Number(btn.dataset.speed)); writeClock(); });
+    });
+    root.querySelector('[data-a="skip"]').addEventListener('click', () => {
+        dev.clock.skipTime(TIME.devSkipSeconds);
+        writeClock();
+    });
     blockGameInput(root);
     return root;
 }
@@ -82,6 +99,21 @@ function buildPanel() {
 function blockGameInput(el) {
     ['mousedown', 'mouseup', 'touchstart', 'touchend', 'pointerdown', 'pointerup', 'wheel']
         .forEach(type => el.addEventListener(type, e => e.stopPropagation()));
+}
+
+function speedLabel(speed) {
+    return speed === 0 ? '⏸ Пауза' : `×${speed}`;
+}
+
+// День и чч:мм; активная кнопка скорости подсвечена
+function writeClock() {
+    const t = dev.clock.getDayTime();
+    const hh = String(t.hours).padStart(2, '0');
+    const mm = String(t.minutes).padStart(2, '0');
+    dev.fields.clock.textContent = `день ${t.day}, ${hh}:${mm} · ${speedLabel(state.clock.speed)}`;
+    dev.root.querySelectorAll('[data-speed]').forEach(btn => {
+        btn.classList.toggle('dev-active', Number(btn.dataset.speed) === state.clock.speed);
+    });
 }
 
 function addMoney() {
@@ -146,6 +178,7 @@ function writeStats() {
     dev.fields.worst.textContent = Math.round(worst);
     dev.fields.objects.textContent = list.length;
     dev.fields.visible.textContent = visible;
+    writeClock();
 }
 
 // Условия замера: рендерер, размер холста, плотность пикселей экрана (см. B10)

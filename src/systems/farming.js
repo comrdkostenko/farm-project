@@ -2,11 +2,21 @@
 // systems не импортирует ui и render: функции интерфейса и отрисовки
 // (предупреждения, всплывающий текст, окна, renderCell) подключает main.js через initFarming().
 // После действия перерисовывается только изменённая клетка: hooks.renderCell(x, y).
+// Рост — в игровом времени (systems/clock.js): у посадки nextStageAt — игровое время конца
+// текущей стадии; updateGrowth() из update() проверяет только растущие клетки.
+// cell.crop — только простые данные (тип, стадия, сроки): переживает JSON.stringify без потерь.
 import { CROPS } from '../config/crops.js';
 import { CELL } from '../config/cells.js';
 import { TOOLS, toolDoneText } from '../config/tools.js';
 import { getParcelForTile } from '../config/parcels.js';
+import { gridConfig } from '../config/world.js';
 import { state } from '../state/gameState.js';
+import { getGameTime } from './clock.js';
+
+// Индекс растущих клеток (ключ y * ширина + x), чтобы тик не обходил все 1600 клеток.
+// Производные данные: в сохранение не идут, при загрузке собираются заново из farmGrid
+// (клетки, где crop.nextStageAt !== null) — задача «Сохранение».
+const growing = new Set();
 
 const hooks = {
     showWarning: null,
@@ -60,9 +70,8 @@ export function executeTileAction(scene, x, y) {
     } else if (state.currentTool === 'cultivate') {
         // ТЕПЕРЬ ПОСЛЕ УБОРКИ ПОЛЕ НЕЛЬЗЯ СРАЗУ КУЛЬТИВИРОВАТЬ! Нужно сначала снова вспахать.
         if (cell.state === CELL.PLOWED) {
-            resetCropTimer(cell);
             cell.state = CELL.CULTIVATED;
-            cell.crop = null;
+            removeCrop(cell, x, y);
             hooks.spawnFloatingText(scene, x, y, toolDoneText('cultivate'), TOOLS.cultivate.doneColor);
             hooks.renderCell(x, y);
         } else if (cell.state === CELL.STUBBLE || cell.state === CELL.HARVESTED_BED) {
@@ -89,21 +98,17 @@ export function executeTileAction(scene, x, y) {
         hooks.updateInventoryUI();
 
         const cropData = CROPS[state.selectedCropType];
+        // Длительность стадии считается в момент её начала, с учётом полива на этот момент
         cell.crop = {
             type: state.selectedCropType,
             stage: 1,
             maxStage: cropData.maxStage,
-            timer: null
+            nextStageAt: cropData.maxStage > 1 ? getGameTime() + getGrowthDelay(cell, cropData) : null
         };
+        if (cell.crop.nextStageAt !== null) growing.add(cellKey(x, y));
 
         hooks.spawnFloatingText(scene, x, y, `${TOOLS.plant.icon} ${cropData.name}`, TOOLS.plant.doneColor);
         hooks.renderCell(x, y);
-
-        const growthDelay = getGrowthDelay(cell, cropData);
-        cell.crop.timer = scene.time.addEvent({
-            delay: growthDelay,
-            callback: () => advanceCropStage(scene, x, y)
-        });
     } else if (state.currentTool === 'water') {
         if (!cell.isWatered) {
             cell.isWatered = true;
@@ -120,8 +125,7 @@ export function executeTileAction(scene, x, y) {
             hooks.updateInventoryUI();
 
             hooks.spawnFloatingText(scene, x, y, `+1 ${cropData.icon} ${cropData.name}`, TOOLS.harvest.doneColor);
-            resetCropTimer(cell);
-            cell.crop = null;
+            removeCrop(cell, x, y);
             // После сбора поле переходит в состояние культуры (стерня / грядка) и требует повторной вспашки
             cell.state = cropData.afterHarvestState;
             hooks.renderCell(x, y);
@@ -129,8 +133,7 @@ export function executeTileAction(scene, x, y) {
             hooks.showWarning(scene, 'Урожай еще не созрел или поле пустое!');
         }
     } else if (state.currentTool === 'uproot') {
-        resetCropTimer(cell);
-        cell.crop = null;
+        removeCrop(cell, x, y);
         cell.state = CELL.GRASS;
         cell.isWatered = false;
         hooks.spawnFloatingText(scene, x, y, toolDoneText('uproot'), TOOLS.uproot.doneColor);
@@ -138,30 +141,44 @@ export function executeTileAction(scene, x, y) {
     }
 }
 
-function advanceCropStage(scene, x, y) {
-    const cell = state.farmGrid[y][x];
-    if (cell.crop && cell.crop.stage < cell.crop.maxStage) {
-        cell.crop.stage++;
-        hooks.renderCell(x, y);
-        if (cell.crop.stage < cell.crop.maxStage) {
-            const cropData = CROPS[cell.crop.type];
-            const growthDelay = getGrowthDelay(cell, cropData);
-            cell.crop.timer = scene.time.addEvent({
-                delay: growthDelay,
-                callback: () => advanceCropStage(scene, x, y)
-            });
+// Тик роста: вызывается из update() после clock.advance(). Проверяет только растущие клетки.
+// За один большой скачок времени посадка может пройти несколько стадий: следующая стадия
+// отсчитывается от конца предыдущей (nextStageAt), а не от «сейчас». Клетка перерисовывается
+// только при смене стадии.
+export function updateGrowth() {
+    if (growing.size === 0) return;
+    const now = getGameTime();
+    for (const key of growing) {
+        const x = key % gridConfig.width;
+        const y = (key - x) / gridConfig.width;
+        const cell = state.farmGrid[y][x];
+        const crop = cell.crop;
+        if (!crop || crop.nextStageAt === null || crop.stage >= crop.maxStage) {
+            growing.delete(key);
+            continue;
         }
+        if (now < crop.nextStageAt) continue;
+
+        const cropData = CROPS[crop.type];
+        while (crop.stage < crop.maxStage && now >= crop.nextStageAt) {
+            crop.stage++;
+            crop.nextStageAt = crop.stage < crop.maxStage ? crop.nextStageAt + getGrowthDelay(cell, cropData) : null;
+        }
+        if (crop.nextStageAt === null) growing.delete(key);
+        hooks.renderCell(x, y);
     }
 }
 
-// Время одной стадии роста: на политой клетке — с множителем полива из конфига
+function cellKey(x, y) {
+    return y * gridConfig.width + x;
+}
+
+function removeCrop(cell, x, y) {
+    cell.crop = null;
+    growing.delete(cellKey(x, y));
+}
+
+// Время одной стадии роста в игровых секундах: на политой клетке — с множителем полива из конфига
 function getGrowthDelay(cell, cropData) {
     return cell.isWatered ? cropData.growthTime * TOOLS.water.growthTimeFactor : cropData.growthTime;
-}
-
-function resetCropTimer(cell) {
-    if (cell.crop && cell.crop.timer) {
-        cell.crop.timer.destroy();
-        cell.crop.timer = null;
-    }
 }

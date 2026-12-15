@@ -13,7 +13,8 @@ import { BUILD_CANVAS_W, BUILD_CANVAS_H, BUILD_ORIGIN_Y, generateTexture, drawIs
          drawBuilding2x2, generateCropTextures, generateFarmerTexture, generateSignTexture } from './render/textures.js';
 import { renderBoard, renderCell, createHoverGraphics, updateHover } from './render/board.js';
 import { createCadastralGraphics, renderParcelSigns } from './render/cadastre.js';
-import { initFarming, executeTileAction } from './systems/farming.js';
+import { initFarming, executeTileAction, updateGrowth } from './systems/farming.js';
+import { tick as tickClock, setSpeed, setHidden, skip as skipTime, getDayTime } from './systems/clock.js';
 import { moveFarmerToAndExecute, updateFarmerMovement } from './systems/character.js';
 import { setupCameraControls } from './systems/camera.js';
 import { createUI, repositionUI, updateInventoryUI, showWarning, spawnFloatingText,
@@ -54,6 +55,11 @@ function loadSprites() {
         img.src = s.src;
     })));
 }
+
+// Игра скрыта (свёрнута вкладка или окно, телефон в другом приложении, погас экран) — часы на паузе.
+// Окно видно, но не в фокусе — время идёт (DECISIONS 2026-12-15 «Время идёт только в открытой игре»).
+document.addEventListener('visibilitychange', () => setHidden(document.hidden));
+setHidden(document.hidden);
 
 let game;
 loadSprites().then(() => { game = new Phaser.Game(config); });
@@ -161,7 +167,7 @@ function create() {
     scene.worldGroup.add(state.player.sprite);
 
     createUI(scene);
-    createDevPanel(scene);
+    createDevPanel(scene, { setSpeed, skipTime, getDayTime });
 
     // Камеры
     scene.mainCam = scene.cameras.main;
@@ -218,6 +224,11 @@ function update(time, delta) {
     const scene = this;
     const pointer = scene.input.activePointer;
 
+    // Один общий тик игрового времени: часы, затем рост посадок
+    tickClock(time);
+    updateGrowth();
+
+    // Фермер пока ходит по реальному времени (перевод на игровое — этап 6, B14)
     updateFarmerMovement(scene, delta);
 
     updatePlayerToolLabel();

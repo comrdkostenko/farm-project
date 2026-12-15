@@ -36,6 +36,13 @@ export const state = {
 
     farmGrid: createFarmGrid(),
 
+    // Игровые часы (логика — systems/clock.js): gameTime — игровые секунды с начала игры,
+    // speed — выбранная скорость (0 — пауза, 1 — обычная, больше — DEV-ускорение)
+    clock: {
+        gameTime: 0,
+        speed: 1
+    },
+
     // Персонаж игрока
     player: {
         gridX: 8,
