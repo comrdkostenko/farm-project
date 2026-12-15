@@ -45,10 +45,10 @@
 | `render/textures.js` | ~180 | `generateTexture`, функции `draw*`, `generate*Texture`, константы `BUILD_*` |
 | `render/board.js` | ~75 | `renderCell(x, y)` — текстуры одной клетки (после действия и покупки участка), `renderBoard` — все клетки (только при старте игры), рамка клетки под курсором (`createHoverGraphics`, `updateHover(tile)` — перерисовывает рамку, только если клетка сменилась) |
 | `render/cadastre.js` | ~65 | Кадастровый слой (`renderCadastralOverlay`, `clearCadastralOverlay`) и таблички «продаётся» (`renderParcelSigns`) |
-| `ui/hud.js` | ~220 | Панели игрока **на HTML** (`<div id="hud">`, стиль — `css/ui.css`): монеты, дата и время, тост, кнопки Магазин / Рынок / Карта / Склад, инструменты и подменю посева (кнопки строятся из `TOOLS` и `CROPS`). Объект `ui`, `createUI(scene, { getDayTime, openShop, openMarket })`, `updateInventoryUI`, `updateClockUI` (из `update()`, DOM — только при смене минуты), `showWarning` (тост), `setTool`, `selectCrop`, `toggleCadastralLayer`, `blockGameInput` (общий для HTML поверх игры). В Phaser остаются подпись инструмента над фермером и `spawnFloatingText` |
+| `ui/hud.js` | ~220 | Панели игрока **на HTML** (`<div id="hud">`, стиль — `css/ui.css`): монеты, дата и время, тост, кнопки Магазин / Рынок / Карта / Склад, инструменты и подменю посева (кнопки строятся из `TOOLS` и `CROPS`). Объект `ui`, `createUI(scene, { getDayTime, openShop, openMarket })`, `updateInventoryUI`, `updateClockUI` (из `update()`, DOM — только при смене минуты), `showWarning` (тост), `setTool`, `selectCrop`, `toggleCadastralLayer`, `blockGameInput` (общий для HTML поверх игры). В Phaser остаются подпись инструмента над фермером и `spawnFloatingText` (надписи из пула `ui.floatingTexts`, B21) |
 | `ui/modals.js` | ~230 | Окна **на HTML** (`<div id="modal">`, стиль — `css/ui.css`): `openShopModal`, `openMarketModal`, `openStorageModal`, `openParcelPurchaseModal`, `closeModal`, `isModalOpen`. Общая основа `createModal({ title, wide }, fillBody)` и строка товара со счётчиком −/+ и «Макс» `tradeRow` |
 | `ui/devPanel.js` | ~195 | DEV-панель (`createDevPanel(scene, { setSpeed, skipTime, getDayTime }, { resetSave })`, `toggleDevPanel`): FPS, число объектов, игровое время и скорость (пауза / ×1 / ×10 / ×60), «+1 игровой час», +монеты, сброс сохранения (с подтверждением), переключатель «Режим: ИГРА / DEV». Функции часов и сброса передаёт `main.js` (ui не импортирует systems). **HTML поверх canvas**, а не объекты Phaser; стили `#dev-panel`, `#dev-toggle` — в `index.html`. Пока скрыта, обработчик кадра (`scene.events 'update'`) снят |
-| `ui/theme.js` | ~45 | Тема того, что пока рисует Phaser: `COLORS`, `MODAL` (затемнение и панели окон), `TEXT` (надписи окон, подпись над фермером и зданием, всплывающий текст), `BUTTON` (кнопки окон). Стиль HTML-панелей — не здесь, а в `css/ui.css` |
+| `ui/theme.js` | ~30 | Тема того, что пока рисует Phaser: `COLORS`, `TEXT` (подпись над фермером и зданием, всплывающий текст), `FLOATING` (пул и движение всплывающего текста). Стиль HTML-панелей и окон — не здесь, а в `css/ui.css` |
 
 ### Направление зависимостей
 Кто кого может импортировать (стрелка — «импортирует»):
@@ -74,7 +74,7 @@ main            → всё
 ### Состояние
 - **`state`** (`state/gameState.js`) — всё, что меняется во время игры: `money`, `gameMode`, `currentTool`, `selectedCropType`, `isCadastralLayerActive`, `inventory`, `farmGrid`, `clock` (`gameTime` — игровые секунды с начала игры, `speed` — выбранная скорость, 0 — пауза), `player` (фермер). Импортированную переменную в ES-модуле нельзя переприсвоить, а поле объекта можно: `state.money -= 10` работает из любого модуля. Новые изменяемые значения добавлять сюда же.
 - **Новое окно** строится через `createModal({ title, wide }, body => { …; return refresh })` в `ui/modals.js`: она закрывает прежнее окно, строит затемнение, панель с заголовком и крестиком, подвал с монетами игрока и вызывает переданную функцию — та заполняет `body` и возвращает `refresh()`, которая обновляет числа окна. Пока окно открыто, `refresh` лежит в `ui.onInventoryChange` и вызывается из `updateInventoryUI()` (окно обновляется и от действий вне его, например DEV «+100 🪙»). Окно запоминается в `ui.activeModal`. Строка товара со счётчиком — `tradeRow(body, { getMax, startQty, label, action, … })`.
-- **`ui`** (`ui/hud.js`) — ссылки на элементы интерфейса: HTML (`root`, `money`, `clock`, `toast` и его таймер `toastTimer`, `toolButtons`, `cropButtons`, `cropCounts`, `cropSubmenu`, `mapButton`) и Phaser (`playerToolLabel`, `activeModalContainer`).
+- **`ui`** (`ui/hud.js`) — ссылки на элементы интерфейса: HTML (`root`, `money`, `clock`, `toast` и его таймер `toastTimer`, `toolButtons`, `cropButtons`, `cropCounts`, `cropSubmenu`, `mapButton`) и Phaser (`playerToolLabel`, пул всплывающего текста `floatingTexts`); открытое окно — `activeModal`.
 - Графика слоёв живёт внутри своего модуля: `hoverGraphics` — `render/board.js`, `cadastralGraphics` и таблички — `render/cadastre.js`, состояние перетаскивания — `systems/camera.js`.
 - Исключение, оставшееся от прототипа: `parcel.owner` в `PARCELS` меняется при покупке участка — в сохранение идёт отдельно, списком `ownedParcels`.
 
@@ -120,11 +120,11 @@ main            → всё
 - Масштаб страницы выключен (B11): `touch-action: none` у `#game-container`, `#hud`, тоста, затемнения окна, DEV-панели и кнопок; `pan-y` у списка окна `.ui-modal-body` и кнопок окна (прокрутка пальцем); `user-scalable=no` в viewport; на iOS — `preventDefault` на `gesturestart` (`main.js`). Новый HTML-элемент поверх игры — с `touch-action: none` (или `pan-y`, если он прокручивается).
 - Нажатия кнопок — по `click`: он приходит после отпускания.
 
-### Камеры
-- `mainCam` (= `cameras.main`) показывает `worldGroup`, игнорирует `uiGroup`. Перемещение и зум.
-- `uiCam` показывает `uiGroup`, игнорирует `worldGroup`. Не двигается.
-- Любой новый объект **обязательно** добавлять в одну из групп, иначе его покажут обе камеры.
-- `camera.ignore(группа)` действует только на объекты, которые уже были в группе в момент вызова (конец `create()`). Объект мира, созданный позже, надо скрыть от камеры интерфейса отдельно: `scene.uiCam.ignore(объект)` (так делают таблички в `renderParcelSigns`). Всплывающий текст пока видят обе камеры — BUGS B16.
+### Камера
+- Камера одна: `mainCam` (= `cameras.main`) — мир, перемещение и зум. Интерфейс игрока, окна и DEV-панель — HTML поверх холста, своей камеры у них нет (DECISIONS 2026-12-15 «Одна камера вместо двух»).
+- Объекты мира всё равно добавляются в `worldGroup` — список объектов мира на случай второй камеры (мини-карта, обзор). За кадр группа ничего не стоит: она не в списке отображения и не в списке обновления.
+- Новая камера — только вместе с правилом, какие объекты она игнорирует. `camera.ignore(группа)` помечает лишь объекты, которые уже в группе в момент вызова; объект, созданный позже, вторая камера нарисует ещё раз (двойник, B16).
+- Размер камеры при изменении экрана Phaser подгоняет сам (`watchScreenSize` в `main.js` сохраняет только середину вида).
 
 ### Координаты
 - Клетка → мир: `getTileCenterWorld(x, y)`; верхний угол ромба: `originX + (x - y) * 32`, `originY + (x + y) * 16`.
