@@ -41,6 +41,7 @@ const config = {
     parent: container,
     backgroundColor: '#111a10',
     fps: { limit: ENGINE.fpsLimit }, // почему не 60 — в config/engine.js (B23)
+    input: { activePointers: 2 },    // два пальца — щипок (B11, systems/camera.js)
     scale: {
         mode: Phaser.Scale.NONE,
         zoom: 1 / PIXEL_RATIO
@@ -67,6 +68,10 @@ function loadSprites() {
 // Окно видно, но не в фокусе — время идёт (DECISIONS 2026-12-15 «Время идёт только в открытой игре»).
 document.addEventListener('visibilitychange', () => setHidden(document.hidden));
 setHidden(document.hidden);
+
+// Щипок не должен увеличивать страницу (B11). Android — user-scalable=no в index.html и touch-action в CSS;
+// iOS Safari user-scalable не слушает — отменяем его жест масштаба.
+document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
 
 // Сохранение загружается до старта Phaser: create() выставит владельцев клеток по купленным
 // участкам и нарисует поле и таблички уже по загруженному state. Индекс роста — заново.
@@ -152,7 +157,8 @@ function create() {
             .setInteractive({ useHandCursor: true })
             .setDepth(b.x1 + b.y1 + DEPTH.BUILDING);
 
-        buildingSprite.on('pointerdown', () => {
+        // 'tap' шлёт systems/camera.js на отпускании касания без сдвига и щипка (B11)
+        buildingSprite.on('tap', () => {
             if (b.id === 'shop') openShopModal(scene);
             else if (b.id === 'market') openMarketModal(scene);
         });

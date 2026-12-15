@@ -52,6 +52,7 @@
     inset: 0;
     z-index: 5;
     pointer-events: none;
+    touch-action: none;           /* щипок над панелями не увеличивает страницу (B11) */
     color: var(--ui-text);
     font-size: var(--ui-font);
 }
@@ -66,7 +67,7 @@
     background: var(--ui-btn-bg);
     padding: 0;
     cursor: pointer;
-    touch-action: manipulation;   /* без задержки и увеличения по двойному касанию */
+    touch-action: none;           /* без задержки, без увеличения страницы двойным касанием и щипком (B11) */
     -webkit-tap-highlight-color: transparent;
 }
 #hud button.ui-active {
@@ -111,6 +112,7 @@
 .ui-toast {
     position: fixed;
     z-index: 9;
+    touch-action: none;
     top: calc(var(--ui-top) + var(--ui-top-h) + var(--ui-edge));
     left: 50%;
     transform: translateX(-50%);
@@ -214,6 +216,7 @@ body:has(#dev-toggle) .ui-toast { max-width: min(560px, calc(100% - 2 * (var(--u
     position: fixed;
     inset: 0;
     z-index: 8;                   /* над панелями (#hud — 5), под тостом (9) и DEV-панелью (10) */
+    touch-action: none;           /* щипок над окном не увеличивает страницу; список — pan-y ниже (B11) */
     display: flex;
     align-items: center;
     justify-content: center;
@@ -229,7 +232,7 @@ body:has(#dev-toggle) .ui-toast { max-width: min(560px, calc(100% - 2 * (var(--u
     border-radius: var(--ui-radius);
     background: var(--ui-btn-bg);
     cursor: pointer;
-    touch-action: manipulation;
+    touch-action: pan-y;          /* список окна прокручивается и с кнопки; масштаба страницы нет (B11) */
     -webkit-tap-highlight-color: transparent;
 }
 .ui-modal-overlay button:disabled { opacity: 0.4; cursor: default; }
@@ -260,6 +263,7 @@ body:has(#dev-toggle) .ui-toast { max-width: min(560px, calc(100% - 2 * (var(--u
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+    touch-action: pan-y;          /* только прокрутка списка, без масштаба страницы (B11) */
     padding: 10px;
     display: flex;
     flex-direction: column;

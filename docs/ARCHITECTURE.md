@@ -41,7 +41,7 @@
 | `systems/save.js` | ~280 | Сохранение без Phaser: `loadGame()` (чтение → перевод старых версий `MIGRATIONS` → проверка → применение к `state` и `PARCELS`; испорченное — в резерв, более новое — не трогать), `saveGame()`, `deleteSave()`, `watchOtherTabs()`. Подробности — «Сохранение» ниже |
 | `systems/clock.js` | ~60 | Игровые часы без Phaser: `tick(nowMs)` из `update()` (сам считает реальное время между кадрами), `advance(realDeltaMs)`, `setSpeed`, `setHidden` (автопауза), `skip(gameSeconds)`, `getGameTime`, `getEffectiveSpeed`, `getDayTime` (день и чч:мм вычисляются из `gameTime`). Значения — в `state.clock` |
 | `systems/character.js` | ~40 | `moveFarmerToAndExecute`, `updateFarmerMovement(scene, delta)` (шаг движения из `update()`: `FARMER.speed × delta`, не зависит от FPS) |
-| `systems/camera.js` | ~65 | `setupCameraControls`: перетаскивание, зум колесом, клик по клетке. Масштаб игрока `playerZoom` (0.4–2.2) — внутри модуля, камера мира — `k × playerZoom`. Касание засчитывается, только если началось на холсте; отпускание не над холстом (`pointerupoutside`) — без клика |
+| `systems/camera.js` | ~170 | `setupCameraControls`: автомат жестов на поле (`MODE`: нет касания / касание / перетаскивание / щипок, B11) — клик по клетке, событие `'tap'` зданию или табличке, перетаскивание, щипок; колесо; общая `zoomAt` (масштаб вокруг точки экрана). Масштаб игрока `playerZoom` (0.4–2.2) и состояние жеста `gesture` — внутри модуля, камера мира — `k × playerZoom`. Касание засчитывается, только если началось на холсте; отпускание не над холстом (`pointerupoutside`) — без клика |
 | `render/textures.js` | ~180 | `generateTexture`, функции `draw*`, `generate*Texture`, константы `BUILD_*` |
 | `render/board.js` | ~75 | `renderCell(x, y)` — текстуры одной клетки (после действия и покупки участка), `renderBoard` — все клетки (только при старте игры), рамка клетки под курсором (`createHoverGraphics`, `updateHover(tile)` — перерисовывает рамку, только если клетка сменилась) |
 | `render/cadastre.js` | ~65 | Кадастровый слой (`renderCadastralOverlay`, `clearCadastralOverlay`) и таблички «продаётся» (`renderParcelSigns`) |
@@ -114,9 +114,10 @@ main            → всё
 
 ### HTML поверх игры
 - DEV-панель (`ui/devPanel.js`, z-index 10), панели игрока (`ui/hud.js`, `#hud`, 5), окна (`ui/modals.js`, `#modal`, 8 — затемнение закрывает и игру, и панели), тост (9 — виден поверх затемнения). Слой `#hud` сам пропускает касания к холсту (`pointer-events: none`), нажимаются только панели.
-- Окно закрывается по `click`: крестик, Esc, касание затемнения — только если касание на затемнении и **началось**: окно открывается по `pointerdown` на здании или табличке, и отпускание того же пальца не должно его закрыть.
+- Окно закрывается по `click`: крестик, Esc, касание затемнения — только если касание на затемнении и **началось**: касание, начатое под окном (на поле или кнопке панели), не должно его закрыть. Здание и табличка открывают окно на отпускании касания: `systems/camera.js` шлёт им событие `'tap'` (B11).
 - Phaser слушает `mousedown`/`touchstart` на canvas, а `mouseup`/`touchend` — ещё и на `window` (`input.windowEvents`). Поэтому у HTML-элемента поверх игры вызывается `blockGameInput(el)` (`ui/hud.js`): нажатие и колесо над ним до Phaser не доходят (карта не двигается и не масштабируется), а отпускание глотается, **только если нажатие началось на этом элементе**. Нажали на поле и отпустили над панелью — Phaser получает отпускание как `pointerupoutside` (клика по клетке нет), иначе он считал бы кнопку зажатой и карта «прилипала» к курсору.
 - Рамка клетки под курсором прячется, когда мышь ушла с холста на панель (`scene.input.isOver`).
+- Масштаб страницы выключен (B11): `touch-action: none` у `#game-container`, `#hud`, тоста, затемнения окна, DEV-панели и кнопок; `pan-y` у списка окна `.ui-modal-body` и кнопок окна (прокрутка пальцем); `user-scalable=no` в viewport; на iOS — `preventDefault` на `gesturestart` (`main.js`). Новый HTML-элемент поверх игры — с `touch-action: none` (или `pan-y`, если он прокручивается).
 - Нажатия кнопок — по `click`: он приходит после отпускания.
 
 ### Камеры

@@ -43,8 +43,8 @@ function createModal({ title, wide = false }, fillBody) {
 
     overlay.querySelector('[data-a="close"]').addEventListener('click', closeModal);
 
-    // Затемнение закрывает окно, только если касание на нём и началось: окно открывается
-    // по pointerdown на здании или табличке, и отпускание того же пальца не должно его закрыть
+    // Затемнение закрывает окно, только если касание на нём и началось: касание, начатое
+    // под окном (на поле или кнопке панели), не должно его закрыть
     let downOnOverlay = false;
     overlay.addEventListener('pointerdown', e => { downOnOverlay = e.target === overlay; });
     overlay.addEventListener('click', e => {

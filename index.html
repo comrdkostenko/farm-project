@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Ферма — прототип</title>
     <!-- Phaser 4.3.0 локально (без CDN), см. docs/SOURCES.md -->
     <script src="lib/phaser.min.js"></script>
@@ -27,6 +27,7 @@
             display: flex;
             justify-content: center;
             align-items: center;
+            touch-action: none;   /* щипок и перетаскивание — игре, а не браузеру (B11) */
         }
         /* DEV-панель (src/ui/devPanel.js): клавиша ` или кнопка DEV при ?dev в адресе */
         #dev-panel {
@@ -41,6 +42,7 @@
             color: #ffffff;
             font: 12px/1.5 ui-monospace, Consolas, monospace;
         }
+        #dev-panel, #dev-toggle { touch-action: none; }   /* щипок над панелью не увеличивает страницу */
         #dev-panel[hidden] { display: none; }
         #dev-panel b { color: #ffcc00; }
         #dev-panel .dev-title { font-weight: bold; color: #ff6b6b; margin-bottom: 4px; }

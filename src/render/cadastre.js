@@ -60,7 +60,7 @@ export function renderParcelSigns(scene, onSignClick) {
                 .setInteractive({ useHandCursor: true })
                 .setDepth(p.signPos.x + p.signPos.y + DEPTH.SIGN);
 
-            signSprite.on('pointerdown', () => onSignClick(p));
+            signSprite.on('tap', () => onSignClick(p));   // 'tap' — от systems/camera.js (B11)
             scene.worldGroup.add(signSprite);
             // После покупки участка таблички создаются заново, когда камеры уже настроены:
             // camera.ignore(worldGroup) их не помечал — без этого их рисует и камера интерфейса (B16)
