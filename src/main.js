@@ -10,7 +10,7 @@ import { getTileCoords, getTileCenterWorld } from './core/iso.js';
 import { state } from './state/gameState.js';
 import { BUILD_CANVAS_W, BUILD_CANVAS_H, BUILD_ORIGIN_Y, generateTexture, drawIsoTile, drawWaterTile, drawForestTile,
          drawBuilding2x2, generateCropTextures, generateFarmerTexture, generateSignTexture } from './render/textures.js';
-import { renderBoard, createHoverGraphics, updateHover } from './render/board.js';
+import { renderBoard, renderCell, createHoverGraphics, updateHover } from './render/board.js';
 import { createCadastralGraphics, renderParcelSigns } from './render/cadastre.js';
 import { initFarming, executeTileAction } from './systems/farming.js';
 import { moveFarmerToAndExecute, updateFarmerMovement } from './systems/character.js';
@@ -22,7 +22,7 @@ import { createDevPanel } from './ui/devPanel.js';
 import { TEXT } from './ui/theme.js';
 
 // systems/farming.js не импортирует ui и render — передаём нужные функции
-initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderBoard,
+initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderCell,
               openShopModal, openMarketModal, openParcelPurchaseModal });
 
 const config = {

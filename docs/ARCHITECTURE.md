@@ -28,7 +28,7 @@
 | `systems/character.js` | ~40 | `moveFarmerToAndExecute`, `updateFarmerMovement` (шаг движения из `update()`) |
 | `systems/camera.js` | ~45 | `setupCameraControls`: перетаскивание, зум колесом, клик по клетке |
 | `render/textures.js` | ~180 | `generateTexture`, функции `draw*`, `generate*Texture`, константы `BUILD_*` |
-| `render/board.js` | ~60 | `renderBoard`, рамка клетки под курсором (`createHoverGraphics`, `updateHover(tile)` — перерисовывает рамку, только если клетка сменилась) |
+| `render/board.js` | ~75 | `renderCell(x, y)` — текстуры одной клетки (после действия и покупки участка), `renderBoard` — все клетки (только при старте игры), рамка клетки под курсором (`createHoverGraphics`, `updateHover(tile)` — перерисовывает рамку, только если клетка сменилась) |
 | `render/cadastre.js` | ~65 | Кадастровый слой (`renderCadastralOverlay`, `clearCadastralOverlay`) и таблички «продаётся» (`renderParcelSigns`) |
 | `ui/hud.js` | ~200 | Объект `ui`, `createUI`, `repositionUI`, `updateInventoryUI`, `showWarning`, `spawnFloatingText`, `setTool`, `selectCrop`, `toggleGameDevMode`, `toggleCadastralLayer`, `isPointerOverUI`, `updatePlayerToolLabel` |
 | `ui/modals.js` | ~150 | Окна `openShopModal`, `openMarketModal`, `openParcelPurchaseModal`, `closeModal`, `isModalOpen`; общая основа окна `createModal` (затемнение, панель, заголовок, кнопка закрытия) |
@@ -50,7 +50,7 @@ main            → всё
 - `systems` и `render` → config, state, core (systems может импортировать другую систему: `character` → `farming`).
 - `ui` → render, state, core, config и другие ui (`modals` → `hud`, `theme`); systems не импортирует — связь ui и systems только через колбэки из `main.js`. `main` связывает всё.
 - Циклических импортов нет. Если нижнему слою нужно вызвать верхний, это делается через параметр или колбэк, а не через импорт:
-  - `initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderBoard, open*Modal })` — `main.js` передаёт в `systems/farming.js` функции интерфейса и отрисовки;
+  - `initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderCell, open*Modal })` — `main.js` передаёт в `systems/farming.js` функции интерфейса и отрисовки;
   - `setupCameraControls(scene, { isPointerOverUI, isModalOpen, onTileClick })` — камера не знает, что делает клик по клетке;
   - `renderParcelSigns(scene, onSignClick)` — клик по табличке открывает окно покупки, его передаёт вызывающий.
 
@@ -88,7 +88,6 @@ main            → всё
 
 ### Известные слабые места
 - Рост идёт через `scene.time.addEvent` — таймеры не сохранить и не ускорить.
-- `renderBoard()` перебирает все 1600 клеток на каждое действие.
 - `isPointerOverUI()` проверяет высоту экрана жёсткими числами (B5, B17).
 - Нет сохранения.
 

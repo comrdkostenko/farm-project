@@ -9,26 +9,33 @@ let hoverGraphics = null;
 // Клетка, вокруг которой сейчас нарисована рамка (x = null — рамки нет)
 const hoverTile = { x: null, y: null };
 
+// Полный проход по всем клеткам — только при старте игры (create()).
+// После действия на клетке или покупки участка — renderCell для изменённых клеток.
 export function renderBoard() {
     for (let y = 0; y < gridConfig.height; y++) {
         for (let x = 0; x < gridConfig.width; x++) {
-            const cell = state.farmGrid[y][x];
-            if (!cell.tileSprite) continue;
+            renderCell(x, y);
+        }
+    }
+}
 
-            if (cell.biome === 'grass') {
-                let tileKey = (cell.owner === 'public') ? 'tile_public' : 'tile_grass';
-                if (cell.owner === 'player') tileKey = getCellTextureKey(cell);
-                cell.tileSprite.setTexture(tileKey);
-            }
+// Текстура земли и посадки одной клетки по её состоянию в state.farmGrid
+export function renderCell(x, y) {
+    const cell = state.farmGrid[y][x];
+    if (!cell.tileSprite) return;
 
-            if (cell.cropSprite) {
-                if (cell.crop && cell.owner === 'player') {
-                    const key = `crop_${cell.crop.type}_${cell.crop.stage}`;
-                    cell.cropSprite.setTexture(key).setVisible(true);
-                } else {
-                    cell.cropSprite.setVisible(false);
-                }
-            }
+    if (cell.biome === 'grass') {
+        let tileKey = (cell.owner === 'public') ? 'tile_public' : 'tile_grass';
+        if (cell.owner === 'player') tileKey = getCellTextureKey(cell);
+        cell.tileSprite.setTexture(tileKey);
+    }
+
+    if (cell.cropSprite) {
+        if (cell.crop && cell.owner === 'player') {
+            const key = `crop_${cell.crop.type}_${cell.crop.stage}`;
+            cell.cropSprite.setTexture(key).setVisible(true);
+        } else {
+            cell.cropSprite.setVisible(false);
         }
     }
 }

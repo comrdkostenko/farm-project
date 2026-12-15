@@ -1,7 +1,7 @@
 // Окна: Магазин семян, Рынок, покупка участка.
 import { CROPS } from '../config/crops.js';
 import { state } from '../state/gameState.js';
-import { renderBoard } from '../render/board.js';
+import { renderCell } from '../render/board.js';
 import { renderCadastralOverlay, renderParcelSigns } from '../render/cadastre.js';
 import { ui, showWarning, updateInventoryUI, spawnFloatingText } from './hud.js';
 import { COLORS, MODAL, TEXT, BUTTON } from './theme.js';
@@ -121,15 +121,16 @@ export function openParcelPurchaseModal(scene, parcel) {
                 state.money -= parcel.price;
                 parcel.owner = 'player';
 
+                // Владелец меняется только у клеток участка — их и перерисовываем
                 for (let y = parcel.y0; y <= parcel.y1; y++) {
                     for (let x = parcel.x0; x <= parcel.x1; x++) {
                         state.farmGrid[y][x].owner = 'player';
+                        renderCell(x, y);
                     }
                 }
 
                 updateInventoryUI();
                 renderParcelSigns(scene, p => openParcelPurchaseModal(scene, p));
-                renderBoard();
                 if (state.isCadastralLayerActive) renderCadastralOverlay(scene);
 
                 spawnFloatingText(scene, parcel.signPos ? parcel.signPos.x : parcel.x0, parcel.signPos ? parcel.signPos.y : parcel.y0, '🎉 Земля куплена!', COLORS.success);
