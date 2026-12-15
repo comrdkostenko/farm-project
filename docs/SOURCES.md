@@ -6,7 +6,7 @@
 ## Используется
 | Ресурс | Что это | Лицензия | Где используется | Ссылка |
 |---|---|---|---|---|
-| Phaser 3.60.0 | игровой движок | MIT | `lib/phaser.min.js` (локальная копия из npm-пакета `phaser@3.60.0`, лицензия — `lib/phaser.LICENSE.md`), подключается в `index.html` | https://phaser.io |
+| Phaser 4.3.0 | игровой движок | MIT (© 2026 Richard Davey, Phaser Studio Inc.) | `lib/phaser.min.js` (локальная копия `dist/phaser.min.js` из npm-пакета `phaser@4.3.0`, лицензия — `lib/phaser.LICENSE.md`), подключается в `index.html`. До 15.12.2026 — Phaser 3.60.0 | https://phaser.io |
 | Blender 5.3 (или модуль `bpy` из PyPI) | инструмент: модели и рендер спрайтов | GPL (только программа; отрендеренные картинки принадлежат автору, ограничений нет) | `art/blender/*.py` → `assets/` | https://www.blender.org |
 
 ## На рассмотрении
@@ -15,4 +15,5 @@
 | Kenney.nl — изометрические наборы | замена рисованной графики | CC0 (проверить для конкретного набора) | https://kenney.nl |
 
 ## Полезные материалы
-- Документация Phaser 3: https://docs.phaser.io
+- Документация Phaser 4: https://docs.phaser.io
+- Руководство перехода v3 → v4 и список изменений по версиям: в npm-пакете `phaser` — `changelog/v4/4.0/MIGRATION-GUIDE.md`, `changelog/v4/<версия>/`; справка по темам для ИИ-помощников — папка `skills/` того же пакета (на GitHub: https://github.com/phaserjs/phaser)

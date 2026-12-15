@@ -27,7 +27,7 @@ initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderCell,
               openShopModal, openMarketModal, openParcelPurchaseModal });
 
 const config = {
-    type: Phaser.AUTO,
+    type: Phaser.WEBGL, // только WebGL: Canvas-рендер в Phaser 4 устарел (DECISIONS «Движок», 2026-12-14)
     width: window.innerWidth,
     height: window.innerHeight,
     parent: 'game-container',

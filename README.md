@@ -34,4 +34,4 @@
 - [Баги и идеи](docs/BUGS.md)
 
 ## Стек
-HTML5, JavaScript, [Phaser 3](https://phaser.io/). Только бесплатные инструменты.
+HTML5, JavaScript, [Phaser 4](https://phaser.io/). Только бесплатные инструменты.
