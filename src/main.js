@@ -212,11 +212,11 @@ function onTileClick(scene, x, y) {
     }
 }
 
-function update() {
+function update(time, delta) {
     const scene = this;
     const pointer = scene.input.activePointer;
 
-    updateFarmerMovement(scene);
+    updateFarmerMovement(scene, delta);
 
     updatePlayerToolLabel();
 

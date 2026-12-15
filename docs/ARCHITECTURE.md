@@ -21,11 +21,12 @@
 | `config/palette.js` | ~20 | `TILE_PALETTE` (цвета тайлов земли по ключу текстуры — по ним `preload()` генерирует текстуры), `BIOME_PALETTE` (основа воды и леса) |
 | `config/tools.js` | ~25 | `TOOLS` — ручные инструменты: подпись, иконка, всплывающая надпись после действия и её цвет; порядок ключей = порядок кнопок; `water.growthTimeFactor` — множитель времени роста на политой клетке. `toolLabel(id)`, `toolDoneText(id)` |
 | `config/depth.js` | ~20 | `DEPTH` — слои отрисовки: добавки к `x + y` (`TILE`, `CROP`, `BUILDING`, `BUILDING_LABEL`, `FARMER`, `SIGN`, `FLOATING_TEXT`) и слои поверх мира (`CADASTRE`, `HOVER`, `TOOL_LABEL`) |
+| `config/farmer.js` | ~5 | `FARMER.speed` — скорость ходьбы фермера в px/с (до км/ч, этап 6) |
 | `config/cells.js` | ~30 | `CELL` — состояния клетки, `CELL_TEXTURE` — текстура земли по состоянию (сухая / политая), `getCellTextureKey(cell)` |
 | `state/gameState.js` | ~50 | Объект `state` (всё изменяемое состояние игры) и создание `farmGrid` |
 | `core/iso.js` | ~25 | `getTileCoords`, `getTileCenterWorld` — математика координат |
 | `systems/farming.js` | ~160 | `executeTileAction` (вся логика инструментов), рост: `advanceCropStage`, `resetCropTimer`, `getGrowthDelay` (время стадии с учётом полива) |
-| `systems/character.js` | ~40 | `moveFarmerToAndExecute`, `updateFarmerMovement` (шаг движения из `update()`) |
+| `systems/character.js` | ~40 | `moveFarmerToAndExecute`, `updateFarmerMovement(scene, delta)` (шаг движения из `update()`: `FARMER.speed × delta`, не зависит от FPS) |
 | `systems/camera.js` | ~45 | `setupCameraControls`: перетаскивание, зум колесом, клик по клетке |
 | `render/textures.js` | ~180 | `generateTexture`, функции `draw*`, `generate*Texture`, константы `BUILD_*` |
 | `render/board.js` | ~75 | `renderCell(x, y)` — текстуры одной клетки (после действия и покупки участка), `renderBoard` — все клетки (только при старте игры), рамка клетки под курсором (`createHoverGraphics`, `updateHover(tile)` — перерисовывает рамку, только если клетка сменилась) |
