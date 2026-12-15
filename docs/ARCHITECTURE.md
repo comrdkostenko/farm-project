@@ -28,7 +28,7 @@
 | `systems/character.js` | ~40 | `moveFarmerToAndExecute`, `updateFarmerMovement` (шаг движения из `update()`) |
 | `systems/camera.js` | ~45 | `setupCameraControls`: перетаскивание, зум колесом, клик по клетке |
 | `render/textures.js` | ~180 | `generateTexture`, функции `draw*`, `generate*Texture`, константы `BUILD_*` |
-| `render/board.js` | ~60 | `renderBoard`, рамка клетки под курсором (`createHoverGraphics`, `clearHover`, `drawHover`) |
+| `render/board.js` | ~60 | `renderBoard`, рамка клетки под курсором (`createHoverGraphics`, `updateHover(tile)` — перерисовывает рамку, только если клетка сменилась) |
 | `render/cadastre.js` | ~65 | Кадастровый слой (`renderCadastralOverlay`, `clearCadastralOverlay`) и таблички «продаётся» (`renderParcelSigns`) |
 | `ui/hud.js` | ~200 | Объект `ui`, `createUI`, `repositionUI`, `updateInventoryUI`, `showWarning`, `spawnFloatingText`, `setTool`, `selectCrop`, `toggleGameDevMode`, `toggleCadastralLayer`, `isPointerOverUI`, `updatePlayerToolLabel` |
 | `ui/modals.js` | ~150 | Окна `openShopModal`, `openMarketModal`, `openParcelPurchaseModal`, `closeModal`, `isModalOpen`; общая основа окна `createModal` (затемнение, панель, заголовок, кнопка закрытия) |

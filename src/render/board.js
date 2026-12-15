@@ -6,6 +6,8 @@ import { state } from '../state/gameState.js';
 
 // Рамка клетки под курсором; создаётся в create()
 let hoverGraphics = null;
+// Клетка, вокруг которой сейчас нарисована рамка (x = null — рамки нет)
+const hoverTile = { x: null, y: null };
 
 export function renderBoard() {
     for (let y = 0; y < gridConfig.height; y++) {
@@ -36,12 +38,21 @@ export function createHoverGraphics(scene) {
     scene.worldGroup.add(hoverGraphics);
 }
 
-export function clearHover() {
+// Вызывается каждый кадр из update(); tile = { x, y } или null (курсор вне поля или над интерфейсом).
+// Рамка перерисовывается, только когда клетка под курсором сменилась (B19).
+export function updateHover(tile) {
+    const x = tile ? tile.x : null;
+    const y = tile ? tile.y : null;
+    if (x === hoverTile.x && y === hoverTile.y) return;
+    hoverTile.x = x;
+    hoverTile.y = y;
+
     hoverGraphics.clear();
+    if (tile) drawHover(tile);
 }
 
 // Жёлтый ромб по контуру клетки tile = { x, y }
-export function drawHover(tile) {
+function drawHover(tile) {
     const topCx = gridConfig.originX + (tile.x - tile.y) * (gridConfig.tileWidth / 2);
     const topCy = gridConfig.originY + (tile.x + tile.y) * (gridConfig.tileHeight / 2);
 

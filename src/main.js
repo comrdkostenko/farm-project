@@ -10,7 +10,7 @@ import { getTileCoords, getTileCenterWorld } from './core/iso.js';
 import { state } from './state/gameState.js';
 import { BUILD_CANVAS_W, BUILD_CANVAS_H, BUILD_ORIGIN_Y, generateTexture, drawIsoTile, drawWaterTile, drawForestTile,
          drawBuilding2x2, generateCropTextures, generateFarmerTexture, generateSignTexture } from './render/textures.js';
-import { renderBoard, createHoverGraphics, clearHover, drawHover } from './render/board.js';
+import { renderBoard, createHoverGraphics, updateHover } from './render/board.js';
 import { createCadastralGraphics, renderParcelSigns } from './render/cadastre.js';
 import { initFarming, executeTileAction } from './systems/farming.js';
 import { moveFarmerToAndExecute, updateFarmerMovement } from './systems/character.js';
@@ -216,15 +216,15 @@ function update() {
     const scene = this;
     const pointer = scene.input.activePointer;
 
-    clearHover();
-
     updateFarmerMovement(scene);
 
     updatePlayerToolLabel();
 
+    // Клетка под курсором считается каждый кадр (камера могла сдвинуться), рамка рисуется только при смене клетки
+    let tile = null;
     if (!isPointerOverUI(pointer)) {
         const worldPoint = scene.mainCam.getWorldPoint(pointer.x, pointer.y);
-        const tile = getTileCoords(worldPoint.x, worldPoint.y);
-        if (tile) drawHover(tile);
+        tile = getTileCoords(worldPoint.x, worldPoint.y);
     }
+    updateHover(tile);
 }
