@@ -25,7 +25,8 @@ export const ui = {
     cropSubmenu: null,
     mapButton: null,
     playerToolLabel: null,      // подпись инструмента над фермером (в worldGroup)
-    activeModalContainer: null  // открытое окно магазина / рынка / участка
+    activeModal: null,          // открытое окно (<div id="modal">, ui/modals.js)
+    onInventoryChange: null     // обновить открытое окно при смене монет и запасов (ставит ui/modals.js)
 };
 
 // Кнопки зданий справа внизу (сверху вниз)
@@ -36,7 +37,8 @@ const BUILDING_BUTTONS = [
     { id: 'storage', icon: '📦', label: 'Склад' }
 ];
 
-// actions: { getDayTime, openShop, openMarket } — из main.js
+// actions: { getDayTime, openShop, openMarket, openStorage } — из main.js
+// (hud не импортирует modals: modals импортирует hud)
 export function createUI(scene, actions) {
     ui.getDayTime = actions.getDayTime;
 
@@ -45,7 +47,6 @@ export function createUI(scene, actions) {
     root.innerHTML = `
         <div class="ui-chip ui-money">🪙 <span data-f="money"></span></div>
         <div class="ui-chip ui-clock">🕒 <span data-f="clock"></span></div>
-        <div class="ui-toast" data-f="toast" hidden></div>
         <div class="ui-buildings">
             ${BUILDING_BUTTONS.map(b => iconButton(b.icon, b.label, `data-b="${b.id}"`)).join('')}
         </div>
@@ -65,7 +66,11 @@ export function createUI(scene, actions) {
     ui.root = root;
     ui.money = root.querySelector('[data-f="money"]');
     ui.clock = root.querySelector('[data-f="clock"]');
-    ui.toast = root.querySelector('[data-f="toast"]');
+    // Тост — отдельно от #hud: он должен быть виден и поверх затемнения окна
+    ui.toast = document.createElement('div');
+    ui.toast.className = 'ui-toast';
+    ui.toast.hidden = true;
+    document.body.appendChild(ui.toast);
     ui.cropSubmenu = root.querySelector('[data-f="crops"]');
     ui.mapButton = root.querySelector('[data-b="map"]');
     root.querySelectorAll('[data-tool]').forEach(btn => { ui.toolButtons[btn.dataset.tool] = btn; });
@@ -80,7 +85,7 @@ export function createUI(scene, actions) {
     root.querySelector('[data-b="shop"]').addEventListener('click', () => actions.openShop(scene));
     root.querySelector('[data-b="market"]').addEventListener('click', () => actions.openMarket(scene));
     ui.mapButton.addEventListener('click', () => toggleCadastralLayer(scene));
-    root.querySelector('[data-b="storage"]').addEventListener('click', () => showStorage(scene));
+    root.querySelector('[data-b="storage"]').addEventListener('click', () => actions.openStorage(scene));
 
     blockGameInput(root);
     document.body.appendChild(root);
@@ -120,6 +125,7 @@ export function blockGameInput(el) {
 export function updateInventoryUI() {
     ui.money.textContent = state.money.toLocaleString('ru-RU');
     Object.entries(ui.cropCounts).forEach(([id, el]) => { el.textContent = state.inventory.seeds[id]; });
+    if (ui.onInventoryChange) ui.onInventoryChange();
 }
 
 // Вызывается каждый кадр из update(); текст меняется раз в игровую минуту
@@ -139,12 +145,6 @@ export function showWarning(scene, text, durationMs = 3500) {
     ui.toast.hidden = false;
     clearTimeout(ui.toastTimer);
     ui.toastTimer = setTimeout(() => { ui.toast.hidden = true; }, durationMs);
-}
-
-// Склад — пока тостом (окно Склада — следующая подзадача «Интерфейса на телефоне»)
-function showStorage(scene) {
-    const list = (bag) => Object.entries(CROPS).map(([id, c]) => `${c.icon} ${bag[id]}`).join('  ');
-    showWarning(scene, `📦 Урожай: ${list(state.inventory.harvest)}\n🌱 Семена: ${list(state.inventory.seeds)}`);
 }
 
 export function spawnFloatingText(scene, tileX, tileY, text, color) {

@@ -21,7 +21,7 @@ import { moveFarmerToAndExecute, updateFarmerMovement } from './systems/characte
 import { setupCameraControls } from './systems/camera.js';
 import { createUI, updateInventoryUI, updateClockUI, showWarning, spawnFloatingText,
          updatePlayerToolLabel } from './ui/hud.js';
-import { openShopModal, openMarketModal, openParcelPurchaseModal, isModalOpen } from './ui/modals.js';
+import { openShopModal, openMarketModal, openStorageModal, openParcelPurchaseModal, isModalOpen } from './ui/modals.js';
 import { createDevPanel } from './ui/devPanel.js';
 import { TEXT } from './ui/theme.js';
 
@@ -173,7 +173,7 @@ function create() {
         .setDepth(state.player.gridX + state.player.gridY + DEPTH.FARMER);
     scene.worldGroup.add(state.player.sprite);
 
-    createUI(scene, { getDayTime, openShop: openShopModal, openMarket: openMarketModal });
+    createUI(scene, { getDayTime, openShop: openShopModal, openMarket: openMarketModal, openStorage: openStorageModal });
     createDevPanel(scene, { setSpeed, skipTime, getDayTime }, { resetSave });
 
     // Камеры

@@ -28,6 +28,17 @@
     --ui-toast-bg: rgba(0, 0, 0, 0.85);
     --ui-toast-text: #ffdd55;
 
+    /* Окна (src/ui/modals.js) */
+    --ui-modal-w: 440px;         /* ширина окна на телефоне в портрете — почти весь экран */
+    --ui-modal-w-wide: 600px;    /* широкий экран: строка товара в одну линию */
+    --ui-overlay: rgba(0, 0, 0, 0.6);
+    --ui-modal-bg: #1b2430;
+    --ui-modal-head-bg: #243042;
+    --ui-row-bg: rgba(255, 255, 255, 0.05);
+    --ui-primary: #2d6a4f;       /* главное действие: Купить, Продать */
+    --ui-row-icon: 48px;
+    --ui-ctrl-h: 40px;           /* высота кнопок в окне (счётчик, Макс, Купить) */
+
     /* Безопасная зона (вырез камеры, полоска «домой») — работает с viewport-fit=cover */
     --ui-top: calc(var(--ui-edge) + env(safe-area-inset-top, 0px));
     --ui-bottom: calc(var(--ui-edge) + env(safe-area-inset-bottom, 0px));
@@ -96,9 +107,10 @@
 .ui-money { left: var(--ui-left); color: var(--ui-accent); }
 .ui-clock { right: var(--ui-right); }
 
-/* Тост — под верхней строкой, по центру */
+/* Тост — под верхней строкой, по центру; над затемнением окна */
 .ui-toast {
-    position: absolute;
+    position: fixed;
+    z-index: 9;
     top: calc(var(--ui-top) + var(--ui-top-h) + var(--ui-edge));
     left: 50%;
     transform: translateX(-50%);
@@ -111,8 +123,10 @@
     border-radius: var(--ui-radius);
     text-align: center;
     white-space: pre-line;        /* \n в тексте предупреждения — перенос строки */
+    font-size: var(--ui-font);
     pointer-events: none;
 }
+.ui-toast[hidden] { display: none; }
 /* С кнопкой DEV (?dev) тост не заходит на неё: она слева под монетами */
 body:has(#dev-toggle) .ui-toast { max-width: min(560px, calc(100% - 2 * (var(--ui-edge) + 56px))); }
 
@@ -192,3 +206,137 @@ body:has(#dev-toggle) .ui-toast { max-width: min(560px, calc(100% - 2 * (var(--u
     }
     .ui-buildings { grid-template-columns: repeat(2, minmax(var(--ui-btn), max-content)); }
 }
+
+/* ===== Окна: Магазин, Рынок, Склад, Участок (src/ui/modals.js) =====
+   По центру поверх затемнения; на телефоне — почти на всю ширину. Не помещается по высоте —
+   прокручивается список внутри окна, заголовок и монеты остаются на месте. */
+.ui-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 8;                   /* над панелями (#hud — 5), под тостом (9) и DEV-панелью (10) */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--ui-top) var(--ui-right) var(--ui-bottom) var(--ui-left);
+    background: var(--ui-overlay);
+    color: var(--ui-text);
+    font-size: var(--ui-font);
+}
+.ui-modal-overlay button {
+    font: inherit;
+    color: inherit;
+    border: 1px solid var(--ui-btn-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-btn-bg);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+.ui-modal-overlay button:disabled { opacity: 0.4; cursor: default; }
+.ui-modal-overlay button.ui-primary { background: var(--ui-primary); font-weight: bold; }
+
+.ui-modal {
+    width: 100%;
+    max-width: var(--ui-modal-w);
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--ui-modal-bg);
+    border: 1px solid var(--ui-btn-border);
+    border-radius: calc(var(--ui-radius) + 4px);
+    overflow: hidden;
+}
+.ui-modal-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 8px 8px 16px;
+    background: var(--ui-modal-head-bg);
+}
+.ui-modal-title { flex: 1; font-size: 18px; font-weight: bold; }
+.ui-modal-close { width: 44px; height: 44px; font-size: 18px; }
+.ui-modal-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.ui-modal-foot {
+    padding: 10px;
+    text-align: center;
+    font-weight: bold;
+    color: var(--ui-accent);
+    background: var(--ui-modal-head-bg);
+}
+
+/* Строка товара: на телефоне в два этажа — иконка, название, цена / счётчик, Макс, кнопка */
+.ui-row {
+    display: grid;
+    grid-template-columns: var(--ui-row-icon) 1fr auto;
+    grid-template-areas:
+        "icon info price"
+        "actions actions actions";
+    align-items: center;
+    gap: 8px 10px;
+    padding: 8px;
+    background: var(--ui-row-bg);
+    border-radius: var(--ui-radius);
+}
+.ui-row-icon {
+    grid-area: icon;
+    width: var(--ui-row-icon);
+    height: var(--ui-row-icon);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    background: var(--ui-row-bg);
+    border-radius: var(--ui-radius);
+}
+.ui-row-info { grid-area: info; min-width: 0; }
+.ui-row-name { font-weight: bold; }
+.ui-row-sub { font-size: var(--ui-font-small); color: var(--ui-text-muted); }
+.ui-row-price { grid-area: price; white-space: nowrap; }
+.ui-row-actions {
+    grid-area: actions;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+.ui-row-actions button { height: var(--ui-ctrl-h); white-space: nowrap; }
+.ui-counter { display: flex; align-items: center; }
+.ui-counter button { width: var(--ui-ctrl-h); font-size: 18px; }
+.ui-counter span { min-width: 36px; text-align: center; font-weight: bold; }
+.ui-max { padding: 0 10px; }
+.ui-row-actions .ui-primary { flex: 1; padding: 0 10px; }
+
+/* Широкий экран (ПК, телефон в альбомной): окна со строками товаров шире,
+   строка — в одну линию. Склад и участок остаются узкими */
+@media (min-width: 640px) {
+    .ui-modal-wide { max-width: var(--ui-modal-w-wide); }
+    .ui-row {
+        grid-template-columns: var(--ui-row-icon) 1fr auto auto;
+        grid-template-areas: "icon info price actions";
+    }
+    .ui-row-actions .ui-primary { flex: none; min-width: 140px; }
+}
+
+/* Склад: таблица культура / семена / урожай */
+.ui-table {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 10px 24px;
+    padding: 6px 8px;
+    align-items: center;
+}
+.ui-table-head { font-size: var(--ui-font-small); color: var(--ui-text-muted); text-align: right; }
+.ui-table-num { text-align: right; font-weight: bold; }
+
+/* Участок */
+.ui-parcel { display: flex; flex-direction: column; gap: 6px; padding: 4px 6px; }
+.ui-wide-btn { height: 48px; margin-top: 8px; }
+.ui-hint { min-height: 1.2em; font-size: var(--ui-font-small); color: var(--ui-toast-text); text-align: center; }
