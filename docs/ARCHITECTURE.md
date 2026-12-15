@@ -28,7 +28,7 @@
 | `config/palette.js` | ~20 | `TILE_PALETTE` (цвета тайлов земли по ключу текстуры — по ним `preload()` генерирует текстуры), `BIOME_PALETTE` (основа воды и леса) |
 | `config/tools.js` | ~25 | `TOOLS` — ручные инструменты: подпись, иконка, всплывающая надпись после действия и её цвет; порядок ключей = порядок кнопок; `water.growthTimeFactor` — множитель времени роста на политой клетке. `toolLabel(id)`, `toolDoneText(id)` |
 | `config/depth.js` | ~20 | `DEPTH` — слои отрисовки: добавки к `x + y` (`TILE`, `CROP`, `BUILDING`, `BUILDING_LABEL`, `FARMER`, `SIGN`, `FLOATING_TEXT`) и слои поверх мира (`CADASTRE`, `HOVER`, `TOOL_LABEL`) |
-| `config/engine.js` | ~10 | `ENGINE.fpsLimit` — ограничение FPS в конфиге Phaser (62, почему не 60 — B23) |
+| `config/engine.js` | ~10 | `ENGINE.fpsLimit` — ограничение FPS в конфиге Phaser (60; история с 62 — B23) |
 | `config/farmer.js` | ~5 | `FARMER.speed` — скорость ходьбы фермера в px/с (до км/ч, этап 6) |
 | `config/cells.js` | ~30 | `CELL` — состояния клетки, `CELL_TEXTURE` — текстура земли по состоянию (сухая / политая), `getCellTextureKey(cell)` |
 | `state/gameState.js` | ~50 | Объект `state` (всё изменяемое состояние игры) и создание `farmGrid` |
