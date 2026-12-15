@@ -6,6 +6,8 @@
 // которая показывается только при параметре ?dev в адресе (для телефона).
 import { state } from '../state/gameState.js';
 import { TIME } from '../config/time.js';
+import { ENGINE } from '../config/engine.js';
+import { PIXEL_RATIO, FORCED_PIXEL_RATIO } from '../core/screen.js';
 import { showWarning, updateInventoryUI, blockGameInput } from './hud.js';
 
 const UPDATE_MS = 500;      // цифры обновляются раз в 0,5 с, а не каждый кадр
@@ -74,6 +76,11 @@ function buildPanel() {
         <div>Худший кадр за 5 с: <b data-f="worst">—</b> мс</div>
         <div>Объектов в сцене: <b data-f="objects">—</b> (видимых <b data-f="visible">—</b>)</div>
         <div class="dev-muted" data-f="info"></div>
+        <div class="dev-muted" data-f="screen"></div>
+        <div class="dev-buttons">
+            ${ENGINE.pixelRatioOptions.map(v => `<button data-k="${v}">k = ${v}</button>`).join('')}
+            <button data-k="">k авто</button>
+        </div>
         <div>Игровое время: <b data-f="clock">—</b></div>
         <div class="dev-buttons">
             ${TIME.devSpeeds.map(v => `<button data-speed="${v}">${speedLabel(v)}</button>`).join('')}
@@ -95,12 +102,25 @@ function buildPanel() {
     root.querySelectorAll('[data-speed]').forEach(btn => {
         btn.addEventListener('click', () => { dev.clock.setSpeed(Number(btn.dataset.speed)); writeClock(); });
     });
+    root.querySelectorAll('[data-k]').forEach(btn => {
+        btn.classList.toggle('dev-active', btn.dataset.k === String(FORCED_PIXEL_RATIO ?? ''));
+        btn.addEventListener('click', () => setPixelRatio(btn.dataset.k));
+    });
     root.querySelector('[data-a="skip"]').addEventListener('click', () => {
         dev.clock.skipTime(TIME.devSkipSeconds);
         writeClock();
     });
     blockGameInput(root);
     return root;
+}
+
+// Замер FPS при разной плотности холста (B10): ?k= в адресе и перезагрузка — тексты сразу с нужной
+// чёткостью, замер с чистого листа. ?dev и другие параметры остаются; игра сохранится при уходе со страницы.
+function setPixelRatio(k) {
+    const url = new URL(window.location.href);
+    if (k) url.searchParams.set('k', k);
+    else url.searchParams.delete('k');
+    window.location.assign(url.toString());
 }
 
 // «Режим: DEV» — клик по клетке выполняет действие сразу, без ходьбы фермера
@@ -201,12 +221,17 @@ function writeStats() {
     dev.fields.objects.textContent = list.length;
     dev.fields.visible.textContent = visible;
     writeClock();
+    writeStatic();
 }
 
-// Условия замера: рендерер, размер холста, плотность пикселей экрана (см. B10)
+// Условия замера: рендерер, CSS-размер, размер холста, k и плотность пикселей экрана (B10).
+// Обновляется и раз в 0,5 с вместе с FPS — размер меняется при повороте экрана.
 function writeStatic() {
     const game = dev.scene.game;
     const renderer = game.renderer.type === Phaser.WEBGL ? 'WebGL' : 'Canvas';
-    dev.fields.info.textContent =
-        `${renderer} · ${game.scale.width}×${game.scale.height} · DPR ${window.devicePixelRatio}`;
+    const canvas = game.canvas;
+    dev.fields.info.textContent = `${renderer} · DPR ${window.devicePixelRatio}`;
+    dev.fields.screen.textContent =
+        `CSS ${canvas.clientWidth}×${canvas.clientHeight} · холст ${canvas.width}×${canvas.height} · ` +
+        `k ${PIXEL_RATIO}${FORCED_PIXEL_RATIO ? ' (из адреса)' : ''}`;
 }

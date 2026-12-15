@@ -5,5 +5,9 @@ export const ENGINE = {
     // на экране 60 Гц даёт ровно 60 FPS. На Phaser 3.60 он остаток обнулял, и 60 давало ~40 FPS — тогда
     // стояло 62 (BUGS B23). На 120–165 Гц лимит даёт ~60 FPS с неровными кадрами (11–19 мс) — так и задумано.
     // Перед обновлением Phaser проверить TimeStep.stepLimitFPS (CRITIC.md, DECISIONS «Лимит FPS 60»).
-    fpsLimit: 60
+    fpsLimit: 60,
+    // Предел плотности пикселей холста (B10, core/screen.js): на экранах ×2,6–×3 рисуем как на ×2
+    maxPixelRatio: 2,
+    // Значения ?k= для DEV-замера FPS при разной плотности (DEV-панель)
+    pixelRatioOptions: [1, 1.5, 2]
 };

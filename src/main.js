@@ -9,6 +9,7 @@ import { DEPTH } from './config/depth.js';
 import { ENGINE } from './config/engine.js';
 import { SAVE } from './config/save.js';
 import { getTileCoords, getTileCenterWorld } from './core/iso.js';
+import { PIXEL_RATIO, getCanvasSize } from './core/screen.js';
 import { state } from './state/gameState.js';
 import { BUILD_CANVAS_W, BUILD_CANVAS_H, BUILD_ORIGIN_Y, generateTexture, drawIsoTile, drawWaterTile, drawForestTile,
          drawBuilding2x2, generateCropTextures, generateFarmerTexture, generateSignTexture } from './render/textures.js';
@@ -29,16 +30,20 @@ import { TEXT } from './ui/theme.js';
 initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderCell,
               openShopModal, openMarketModal, openParcelPurchaseModal });
 
+// Холст — в пикселях устройства (CSS-размер × k), браузер ужимает его обратно zoom = 1/k (B10, core/screen.js).
+// Scale.RESIZE в Phaser 4.3 zoom не учитывает (холст = CSS-размер), поэтому Scale.NONE и свой resize — fitToScreen().
+const container = document.getElementById('game-container');
+const initialSize = getCanvasSize(container);
 const config = {
     type: Phaser.WEBGL, // только WebGL: Canvas-рендер в Phaser 4 устарел (DECISIONS «Движок», 2026-12-14)
-    width: window.innerWidth,
-    height: window.innerHeight,
-    parent: 'game-container',
+    width: initialSize.width,
+    height: initialSize.height,
+    parent: container,
     backgroundColor: '#111a10',
     fps: { limit: ENGINE.fpsLimit }, // почему не 60 — в config/engine.js (B23)
     scale: {
-        mode: Phaser.Scale.RESIZE,
-        autoCenter: Phaser.Scale.CENTER_BOTH
+        mode: Phaser.Scale.NONE,
+        zoom: 1 / PIXEL_RATIO
     },
     scene: { preload: preload, create: create, update: update }
 };
@@ -95,8 +100,6 @@ function create() {
 
     scene.worldGroup = scene.add.group();
     scene.uiGroup = scene.add.group();
-
-    gridConfig.originX = scene.scale.width / 2;
 
     // Генерация мирового поля
     for (let y = 0; y < gridConfig.height; y++) {
@@ -217,6 +220,31 @@ function create() {
         // Панели игрока — HTML, их раскладку при повороте экрана ведёт css/ui.css
         scene.uiCam.setSize(gameSize.width, gameSize.height);
     });
+    watchScreenSize(scene);
+}
+
+// Размер экрана поменялся (поворот, окно, панель адреса, экранная клавиатура) — холст под новый CSS-размер × k.
+// visualViewport ловит изменения, о которых window 'resize' на телефоне сообщает не всегда.
+// Пересчёт — не чаще раза за кадр. Камеры в (0, 0) размером с прежний экран Phaser подгоняет сам;
+// середину вида мира сохраняем, чтобы карта не уезжала при повороте.
+function watchScreenSize(scene) {
+    let pending = false;
+    const fitToScreen = () => {
+        pending = false;
+        const size = getCanvasSize(container);
+        if (size.width === scene.scale.width && size.height === scene.scale.height) return;
+        const mid = scene.mainCam.midPoint;
+        const midX = mid.x, midY = mid.y;
+        scene.scale.resize(size.width, size.height);
+        scene.mainCam.centerOn(midX, midY);
+    };
+    const request = () => {
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(fitToScreen);
+    };
+    window.addEventListener('resize', request);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', request);
 }
 
 // Автосохранение: при скрытии игры (Android может закрыть свёрнутое приложение — DECISIONS 2026-12-15),

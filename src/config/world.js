@@ -2,7 +2,8 @@
 // config — нижний слой: импортирует только другие конфиги.
 import { getParcelForTile } from './parcels.js';
 
-// originX выставляется в create() по ширине экрана (gridConfig.originX = scene.scale.width / 2)
+// originX — мировая X верхней вершины клетки (0, 0). Не зависит от размера экрана (B10):
+// левый край поля — в точке 0.
 export const gridConfig = {
     width: 40,
     height: 40,
@@ -11,6 +12,7 @@ export const gridConfig = {
     originX: 0,
     originY: 160
 };
+gridConfig.originX = gridConfig.height * gridConfig.tileWidth / 2;
 
 export const ZONES = {
     town: { x0: 26, y0: 18, x1: 32, y1: 24 }

@@ -29,18 +29,19 @@
 | `config/palette.js` | ~20 | `TILE_PALETTE` (цвета тайлов земли по ключу текстуры — по ним `preload()` генерирует текстуры), `BIOME_PALETTE` (основа воды и леса) |
 | `config/tools.js` | ~25 | `TOOLS` — ручные инструменты: подпись, иконка, всплывающая надпись после действия и её цвет; порядок ключей = порядок кнопок; `water.growthTimeFactor` — множитель времени роста на политой клетке. `toolLabel(id)`, `toolDoneText(id)` |
 | `config/depth.js` | ~20 | `DEPTH` — слои отрисовки: добавки к `x + y` (`TILE`, `CROP`, `BUILDING`, `BUILDING_LABEL`, `FARMER`, `SIGN`, `FLOATING_TEXT`) и слои поверх мира (`CADASTRE`, `HOVER`, `TOOL_LABEL`) |
-| `config/engine.js` | ~10 | `ENGINE.fpsLimit` — ограничение FPS в конфиге Phaser (60; история с 62 — B23) |
+| `config/engine.js` | ~15 | `ENGINE.fpsLimit` — ограничение FPS в конфиге Phaser (60; история с 62 — B23); `maxPixelRatio` — предел плотности пикселей холста (2, B10), `pixelRatioOptions` — значения `?k=` для DEV-замера |
 | `config/time.js` | ~15 | `TIME` — масштаб времени (`scale` = 60: 1 реальная с на ×1 = 1 игровая минута), потолок шага кадра `maxFrameMs` (250), скорости и прыжок DEV-панели; `SECONDS_PER_HOUR`, `SECONDS_PER_DAY` |
 | `config/save.js` | ~10 | `SAVE` — версия формата сохранения, ключи localStorage (`farm-project.save`, резерв `farm-project.save.backup`), интервал автосохранения `autosaveMs` (30 с), длительность предупреждения «прогресс не сохраняется» `warningMs` |
 | `config/farmer.js` | ~5 | `FARMER.speed` — скорость ходьбы фермера в px/с (до км/ч, этап 6) |
 | `config/cells.js` | ~30 | `CELL` — состояния клетки, `CELL_TEXTURE` — текстура земли по состоянию (сухая / политая), `getCellTextureKey(cell)` |
 | `state/gameState.js` | ~50 | Объект `state` (всё изменяемое состояние игры) и создание `farmGrid` |
 | `core/iso.js` | ~25 | `getTileCoords`, `getTileCenterWorld` — математика координат |
+| `core/screen.js` | ~25 | Плотность пикселей холста `PIXEL_RATIO` = k (один раз при загрузке; `FORCED_PIXEL_RATIO` — из `?k=`), `getCanvasSize(container)` — размер холста = CSS-размер × k. Подробности — «Холст и плотность пикселей» ниже |
 | `systems/farming.js` | ~195 | `executeTileAction` (вся логика инструментов); рост: `updateGrowth()` (тик из `update()` по индексу растущих клеток `growing`), `rebuildGrowing()` (индекс заново по `farmGrid` — после загрузки), `getGrowthDelay` (время стадии в игровых секундах с учётом полива), `removeCrop` (убирает посадку и из индекса) |
 | `systems/save.js` | ~280 | Сохранение без Phaser: `loadGame()` (чтение → перевод старых версий `MIGRATIONS` → проверка → применение к `state` и `PARCELS`; испорченное — в резерв, более новое — не трогать), `saveGame()`, `deleteSave()`, `watchOtherTabs()`. Подробности — «Сохранение» ниже |
 | `systems/clock.js` | ~60 | Игровые часы без Phaser: `tick(nowMs)` из `update()` (сам считает реальное время между кадрами), `advance(realDeltaMs)`, `setSpeed`, `setHidden` (автопауза), `skip(gameSeconds)`, `getGameTime`, `getEffectiveSpeed`, `getDayTime` (день и чч:мм вычисляются из `gameTime`). Значения — в `state.clock` |
 | `systems/character.js` | ~40 | `moveFarmerToAndExecute`, `updateFarmerMovement(scene, delta)` (шаг движения из `update()`: `FARMER.speed × delta`, не зависит от FPS) |
-| `systems/camera.js` | ~55 | `setupCameraControls`: перетаскивание, зум колесом, клик по клетке. Касание засчитывается, только если началось на холсте; отпускание не над холстом (`pointerupoutside`) — без клика |
+| `systems/camera.js` | ~65 | `setupCameraControls`: перетаскивание, зум колесом, клик по клетке. Масштаб игрока `playerZoom` (0.4–2.2) — внутри модуля, камера мира — `k × playerZoom`. Касание засчитывается, только если началось на холсте; отпускание не над холстом (`pointerupoutside`) — без клика |
 | `render/textures.js` | ~180 | `generateTexture`, функции `draw*`, `generate*Texture`, константы `BUILD_*` |
 | `render/board.js` | ~75 | `renderCell(x, y)` — текстуры одной клетки (после действия и покупки участка), `renderBoard` — все клетки (только при старте игры), рамка клетки под курсором (`createHoverGraphics`, `updateHover(tile)` — перерисовывает рамку, только если клетка сменилась) |
 | `render/cadastre.js` | ~65 | Кадастровый слой (`renderCadastralOverlay`, `clearCadastralOverlay`) и таблички «продаётся» (`renderParcelSigns`) |
@@ -75,7 +76,7 @@ main            → всё
 - **Новое окно** строится через `createModal({ title, wide }, body => { …; return refresh })` в `ui/modals.js`: она закрывает прежнее окно, строит затемнение, панель с заголовком и крестиком, подвал с монетами игрока и вызывает переданную функцию — та заполняет `body` и возвращает `refresh()`, которая обновляет числа окна. Пока окно открыто, `refresh` лежит в `ui.onInventoryChange` и вызывается из `updateInventoryUI()` (окно обновляется и от действий вне его, например DEV «+100 🪙»). Окно запоминается в `ui.activeModal`. Строка товара со счётчиком — `tradeRow(body, { getMax, startQty, label, action, … })`.
 - **`ui`** (`ui/hud.js`) — ссылки на элементы интерфейса: HTML (`root`, `money`, `clock`, `toast` и его таймер `toastTimer`, `toolButtons`, `cropButtons`, `cropCounts`, `cropSubmenu`, `mapButton`) и Phaser (`playerToolLabel`, `activeModalContainer`).
 - Графика слоёв живёт внутри своего модуля: `hoverGraphics` — `render/board.js`, `cadastralGraphics` и таблички — `render/cadastre.js`, состояние перетаскивания — `systems/camera.js`.
-- Исключения, оставшиеся от прототипа: `gridConfig.originX` выставляется в `create()` по ширине экрана; `parcel.owner` в `PARCELS` меняется при покупке участка — в сохранение идёт отдельно, списком `ownedParcels`.
+- Исключение, оставшееся от прототипа: `parcel.owner` в `PARCELS` меняется при покупке участка — в сохранение идёт отдельно, списком `ownedParcels`.
 
 ### Клетка `state.farmGrid[y][x]`
 `state` — одно из `CELL` (`config/cells.js`: `GRASS`, `PLOWED`, `CULTIVATED`, `STUBBLE`, `HARVESTED_BED`; числа — только там, в коде пишутся имена), `owner`, `parcelId`, `biome`, `building`, `isBuilding`, `isWatered`, `crop`, ссылки на спрайты `tileSprite`, `cropSprite`.
@@ -105,6 +106,11 @@ main            → всё
 - base64 был нужен, чтобы игра работала через `file://` (Phaser грузит PNG через XHR, а это блокируется для локальных файлов). После перехода на ES-модули игра всё равно запускается только через сервер, так что base64 больше не обязателен (см. BUGS, «на потом»).
 - `index.html` подключает `assets/sprites.js` обычным `<script>` до модулей; в `src/main.js` `loadSprites()` декодирует картинки, и только потом создаётся `Phaser.Game`. В `preload()` спрайт добавляется `textures.addImage(ключ)`, иначе текстура рисуется кодом (`render/textures.js`).
 - Спрайт рендерится ×2 и выводится с `scale: 0.5` — чётко при зуме.
+
+### Холст и плотность пикселей (B10)
+- Режим `Scale.NONE`: холст = CSS-размер `#game-container` × k (`core/screen.js`), `zoom: 1/k` — браузер ужимает его обратно. Изменение экрана ловит `watchScreenSize` в `main.js` (`window` и `visualViewport` 'resize', не чаще раза за кадр) → `scene.scale.resize()`; камеры в (0, 0) размером с прежний экран Phaser подгоняет сам, середину вида мира `main.js` возвращает на место.
+- Координаты указателя (`pointer.x/y`) — в пикселях холста, то есть CSS × k. Всё, что задано в CSS-пикселях (порог перетаскивания), умножается на k; камера мира — `k × масштаб игрока`; `uiCam` — масштаб 1, то есть объекты в `uiGroup` в k раз мельче, чем были (сейчас там пусто, кроме двойника всплывающего текста — B16).
+- Текст Phaser в мире — `resolution: k` (`TEXT` в `ui/theme.js`), иначе мылится под камерой с масштабом k.
 
 ### HTML поверх игры
 - DEV-панель (`ui/devPanel.js`, z-index 10), панели игрока (`ui/hud.js`, `#hud`, 5), окна (`ui/modals.js`, `#modal`, 8 — затемнение закрывает и игру, и панели), тост (9 — виден поверх затемнения). Слой `#hud` сам пропускает касания к холсту (`pointer-events: none`), нажимаются только панели.
