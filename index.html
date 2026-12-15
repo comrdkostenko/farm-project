@@ -2,12 +2,14 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Ферма — прототип</title>
     <!-- Phaser 4.3.0 локально (без CDN), см. docs/SOURCES.md -->
     <script src="lib/phaser.min.js"></script>
     <!-- 2.5D-спрайты из Blender (base64), см. art/blender/ и docs/ART.md -->
     <script src="assets/sprites.js"></script>
+    <!-- Интерфейс игрока (src/ui/hud.js): раскладка и CSS-переменные стиля -->
+    <link rel="stylesheet" href="css/ui.css">
     <style>
         body {
             margin: 0;
@@ -17,8 +19,11 @@
             user-select: none;
         }
         #game-container {
+            /* Холст — на весь экран, в том числе под вырезом камеры; панели держат безопасную зону (css/ui.css).
+               dvh — видимая высота на телефоне (без панели адреса); 100vh — для старых браузеров */
             width: 100vw;
             height: 100vh;
+            height: 100dvh;
             display: flex;
             justify-content: center;
             align-items: center;
@@ -26,8 +31,8 @@
         /* DEV-панель (src/ui/devPanel.js): клавиша ` или кнопка DEV при ?dev в адресе */
         #dev-panel {
             position: fixed;
-            top: 64px;
-            left: 8px;
+            top: calc(env(safe-area-inset-top, 0px) + 96px);
+            left: calc(env(safe-area-inset-left, 0px) + 8px);
             z-index: 10;
             padding: 8px 10px;
             background: rgba(17, 22, 29, 0.92);
@@ -53,10 +58,11 @@
         #dev-panel button { background: #3a4e68; }
         #dev-panel button.dev-active { background: #2d6a4f; outline: 1px solid #ffcc00; }
         #dev-panel .dev-buttons { flex-wrap: wrap; }
+        /* Сверху слева под монетами: по центру — тосты, справа внизу — кнопки зданий */
         #dev-toggle {
             position: fixed;
-            right: 8px;
-            bottom: 80px;
+            top: calc(env(safe-area-inset-top, 0px) + 56px);
+            left: calc(env(safe-area-inset-left, 0px) + 8px);
             z-index: 11;
             background: #c92a2a;
             font-family: ui-monospace, Consolas, monospace;

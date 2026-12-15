@@ -19,8 +19,8 @@ import { loadGame, saveGame, deleteSave, watchOtherTabs } from './systems/save.j
 import { tick as tickClock, setSpeed, setHidden, skip as skipTime, getDayTime } from './systems/clock.js';
 import { moveFarmerToAndExecute, updateFarmerMovement } from './systems/character.js';
 import { setupCameraControls } from './systems/camera.js';
-import { createUI, repositionUI, updateInventoryUI, showWarning, spawnFloatingText,
-         isPointerOverUI, updatePlayerToolLabel } from './ui/hud.js';
+import { createUI, updateInventoryUI, updateClockUI, showWarning, spawnFloatingText,
+         updatePlayerToolLabel } from './ui/hud.js';
 import { openShopModal, openMarketModal, openParcelPurchaseModal, isModalOpen } from './ui/modals.js';
 import { createDevPanel } from './ui/devPanel.js';
 import { TEXT } from './ui/theme.js';
@@ -173,7 +173,7 @@ function create() {
         .setDepth(state.player.gridX + state.player.gridY + DEPTH.FARMER);
     scene.worldGroup.add(state.player.sprite);
 
-    createUI(scene);
+    createUI(scene, { getDayTime, openShop: openShopModal, openMarket: openMarketModal });
     createDevPanel(scene, { setSpeed, skipTime, getDayTime }, { resetSave });
 
     // Камеры
@@ -193,7 +193,7 @@ function create() {
         fieldHeight + margin * 2
     );
 
-    setupCameraControls(scene, { isPointerOverUI, isModalOpen, onTileClick });
+    setupCameraControls(scene, { isModalOpen, onTileClick });
     renderBoard();
     updateInventoryUI();
 
@@ -214,8 +214,8 @@ function create() {
     }
 
     scene.scale.on('resize', (gameSize) => {
+        // Панели игрока — HTML, их раскладку при повороте экрана ведёт css/ui.css
         scene.uiCam.setSize(gameSize.width, gameSize.height);
-        repositionUI(scene, gameSize.width, gameSize.height);
     });
 }
 
@@ -276,10 +276,12 @@ function update(time, delta) {
     updateFarmerMovement(scene, delta);
 
     updatePlayerToolLabel();
+    updateClockUI();
 
-    // Клетка под курсором считается каждый кадр (камера могла сдвинуться), рамка рисуется только при смене клетки
+    // Клетка под курсором считается каждый кадр (камера могла сдвинуться), рамка рисуется только при смене клетки.
+    // Курсор ушёл с холста на HTML-панель — рамку прячем (isOver снимается при уходе мыши с холста)
     let tile = null;
-    if (!isPointerOverUI(pointer)) {
+    if (scene.input.isOver) {
         const worldPoint = scene.mainCam.getWorldPoint(pointer.x, pointer.y);
         tile = getTileCoords(worldPoint.x, worldPoint.y);
     }

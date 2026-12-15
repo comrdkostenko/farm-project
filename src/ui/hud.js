@@ -1,131 +1,150 @@
-// Интерфейс поверх игры (uiCam): верхняя панель, инвентарь, предупреждения, панель инструментов.
+// Интерфейс игрока поверх игры — HTML-элементы (#hud), а не объекты Phaser:
+// монеты и время сверху, тосты, кнопки зданий справа внизу, инструменты и подменю посева снизу слева.
+// Раскладка и стиль — css/ui.css (DECISIONS 2026-12-15 «Интерфейс на телефоне»).
+// В Phaser остаются подпись инструмента над фермером (worldGroup) и всплывающий текст.
 import { CROPS } from '../config/crops.js';
 import { DEPTH } from '../config/depth.js';
 import { TOOLS, toolLabel } from '../config/tools.js';
 import { getTileCenterWorld } from '../core/iso.js';
 import { state } from '../state/gameState.js';
 import { clearCadastralOverlay, renderCadastralOverlay } from '../render/cadastre.js';
-import { COLORS, TEXT, BUTTON } from './theme.js';
+import { TEXT } from './theme.js';
 
 // Ссылки на объекты интерфейса: создаются в createUI() (окна — в ui/modals.js)
 export const ui = {
-    statusText: null,
-    inventoryText: null,
-    warningText: null,
-    warningTimer: null,         // таймер, который спрячет предупреждение
-    legendText: null,
-    topBarBg: null,
-    bottomBarBg: null,
-    modeToggleBtn: null,
-    toolbarButtons: [],
-    cadastralToggleBtn: null,
-    cropSubmenuGroup: null,
+    root: null,                 // <div id="hud">
+    money: null,                // число монет
+    clock: null,                // дата и время
+    clockText: '',              // что написано сейчас — DOM трогаем только при смене минуты
+    getDayTime: null,           // из main.js (ui не импортирует systems)
+    toast: null,
+    toastTimer: null,           // таймер, который спрячет тост
+    toolButtons: {},            // id инструмента → кнопка
+    cropButtons: {},            // id культуры → кнопка
+    cropCounts: {},             // id культуры → число семян на кнопке
+    cropSubmenu: null,
+    mapButton: null,
     playerToolLabel: null,      // подпись инструмента над фермером (в worldGroup)
     activeModalContainer: null  // открытое окно магазина / рынка / участка
 };
 
-export function createUI(scene) {
-    const w = scene.scale.width;
-    const h = scene.scale.height;
+// Кнопки зданий справа внизу (сверху вниз)
+const BUILDING_BUTTONS = [
+    { id: 'shop',    icon: '🏪', label: 'Магазин' },
+    { id: 'market',  icon: '⚖️', label: 'Рынок' },
+    { id: 'map',     icon: '🗺️', label: 'Карта' },
+    { id: 'storage', icon: '📦', label: 'Склад' }
+];
 
-    ui.topBarBg = scene.add.rectangle(w / 2, 28, w, 56, COLORS.panelBg, COLORS.panelAlpha);
-    scene.uiGroup.add(ui.topBarBg);
+// actions: { getDayTime, openShop, openMarket } — из main.js
+export function createUI(scene, actions) {
+    ui.getDayTime = actions.getDayTime;
 
-    ui.statusText = scene.add.text(20, 20, `Инструмент: ${toolLabel(state.currentTool)}`, TEXT.status);
-    scene.uiGroup.add(ui.statusText);
+    const root = document.createElement('div');
+    root.id = 'hud';
+    root.innerHTML = `
+        <div class="ui-chip ui-money">🪙 <span data-f="money"></span></div>
+        <div class="ui-chip ui-clock">🕒 <span data-f="clock"></span></div>
+        <div class="ui-toast" data-f="toast" hidden></div>
+        <div class="ui-buildings">
+            ${BUILDING_BUTTONS.map(b => iconButton(b.icon, b.label, `data-b="${b.id}"`)).join('')}
+        </div>
+        <div class="ui-tools">
+            <div class="ui-crops" data-f="crops" hidden>
+                ${Object.entries(CROPS).map(([id, c]) => `
+                    <button data-crop="${id}" title="${c.name}">
+                        <span class="ui-icon">${c.icon}</span><span class="ui-count" data-count="${id}">0</span>
+                    </button>`).join('')}
+                <button class="ui-close" data-a="closeCrops" title="Скрыть">✕</button>
+            </div>
+            <div class="ui-toolbar">
+                ${Object.entries(TOOLS).map(([id, t]) => iconButton(t.icon, t.name, `data-tool="${id}"`)).join('')}
+            </div>
+        </div>`;
 
-    ui.inventoryText = scene.add.text(w - 20, 18, '', TEXT.inventory).setOrigin(1, 0);
-    scene.uiGroup.add(ui.inventoryText);
+    ui.root = root;
+    ui.money = root.querySelector('[data-f="money"]');
+    ui.clock = root.querySelector('[data-f="clock"]');
+    ui.toast = root.querySelector('[data-f="toast"]');
+    ui.cropSubmenu = root.querySelector('[data-f="crops"]');
+    ui.mapButton = root.querySelector('[data-b="map"]');
+    root.querySelectorAll('[data-tool]').forEach(btn => { ui.toolButtons[btn.dataset.tool] = btn; });
+    root.querySelectorAll('[data-crop]').forEach(btn => { ui.cropButtons[btn.dataset.crop] = btn; });
+    root.querySelectorAll('[data-count]').forEach(el => { ui.cropCounts[el.dataset.count] = el; });
 
-    ui.warningText = scene.add.text(w / 2, 90, '', TEXT.warning).setOrigin(0.5).setVisible(false);
-    scene.uiGroup.add(ui.warningText);
+    // Нажатия — по click: он приходит после отпускания, клетка под кнопкой его не получает
+    Object.entries(ui.toolButtons).forEach(([id, btn]) => btn.addEventListener('click', () => onToolButton(scene, id)));
+    Object.entries(ui.cropButtons).forEach(([id, btn]) => btn.addEventListener('click', () => selectCrop(id)));
+    root.querySelector('[data-a="closeCrops"]').addEventListener('click', () => { ui.cropSubmenu.hidden = true; });
 
-    ui.modeToggleBtn = scene.add.text(w / 2 - 130, 28, '🎮 Режим: ИГРА', {
-        ...BUTTON.top, backgroundColor: COLORS.modeGame
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    root.querySelector('[data-b="shop"]').addEventListener('click', () => actions.openShop(scene));
+    root.querySelector('[data-b="market"]').addEventListener('click', () => actions.openMarket(scene));
+    ui.mapButton.addEventListener('click', () => toggleCadastralLayer(scene));
+    root.querySelector('[data-b="storage"]').addEventListener('click', () => showStorage(scene));
 
-    ui.modeToggleBtn.on('pointerdown', () => toggleGameDevMode(scene));
-    scene.uiGroup.add(ui.modeToggleBtn);
+    blockGameInput(root);
+    document.body.appendChild(root);
 
-    ui.cadastralToggleBtn = scene.add.text(w / 2 + 130, 28, '🗺️ Карта: ВЫКЛ', {
-        ...BUTTON.top, backgroundColor: COLORS.mapOff
-    }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+    markSelected();
+    updateClockUI();
 
-    ui.cadastralToggleBtn.on('pointerdown', () => toggleCadastralLayer(scene));
-    scene.uiGroup.add(ui.cadastralToggleBtn);
-
-    ui.legendText = scene.add.text(w / 2, 60, 'Включите карту земель 🗺️, чтобы смотреть и покупать участки', TEXT.legend)
-        .setOrigin(0.5, 0);
-    scene.uiGroup.add(ui.legendText);
-
-    ui.bottomBarBg = scene.add.rectangle(w / 2, h - 35, w, 70, COLORS.panelBg, COLORS.panelAlpha);
-    scene.uiGroup.add(ui.bottomBarBg);
-
-    ui.cropSubmenuGroup = scene.add.container(0, h - 80).setVisible(false);
-    scene.uiGroup.add(ui.cropSubmenuGroup);
-
-    const cropSubBg = scene.add.rectangle(w / 2, 0, 360, 36, COLORS.submenuBg, 0.95).setStrokeStyle(1, COLORS.submenuStroke);
-    ui.cropSubmenuGroup.add(cropSubBg);
-
-    const cropKeys = ['wheat', 'carrot', 'apple'];
-    cropKeys.forEach((key, idx) => {
-        const crop = CROPS[key];
-        const btnX = w / 2 - 110 + idx * 110;
-        const btn = scene.add.text(btnX, 0, `${crop.icon} ${crop.name}`, BUTTON.crop)
-            .setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-        btn.on('pointerdown', () => selectCrop(key));
-        ui.cropSubmenuGroup.add(btn);
-    });
-
-    const tools = Object.keys(TOOLS);
-
-    ui.toolbarButtons = [];
-    const spacing = Math.min(120, (w - 40) / tools.length);
-    const startX = w / 2 - ((tools.length - 1) * spacing) / 2;
-
-    tools.forEach((id, i) => {
-        const btn = scene.add.text(startX + i * spacing, h - 35, toolLabel(id), BUTTON.tool)
-            .setOrigin(0.5).setInteractive({ useHandCursor: true });
-
-        btn.on('pointerdown', () => setTool(scene, id));
-        scene.uiGroup.add(btn);
-        ui.toolbarButtons.push(btn);
-    });
-
-    ui.playerToolLabel = scene.add.text(0, 0, toolLabel(state.currentTool), TEXT.toolLabel).setOrigin(0.5).setDepth(DEPTH.TOOL_LABEL);
+    ui.playerToolLabel = scene.add.text(0, 0, playerLabel(), TEXT.toolLabel).setOrigin(0.5).setDepth(DEPTH.TOOL_LABEL);
     scene.worldGroup.add(ui.playerToolLabel);
 }
 
-export function repositionUI(scene, w, h) {
-    ui.topBarBg.setPosition(w / 2, 28).setSize(w, 56);
-    ui.bottomBarBg.setPosition(w / 2, h - 35).setSize(w, 70);
-    ui.inventoryText.setPosition(w - 20, 18);
-    ui.cadastralToggleBtn.setPosition(w / 2 + 130, 28);
-    ui.modeToggleBtn.setPosition(w / 2 - 130, 28);
-    ui.legendText.setPosition(w / 2, 60);
-    ui.cropSubmenuGroup.setPosition(0, h - 80);
+function iconButton(icon, label, attrs) {
+    return `<button class="ui-iconbtn" ${attrs}><span class="ui-icon">${icon}</span><span class="ui-label">${label}</span></button>`;
+}
 
-    const spacing = Math.min(120, (w - 40) / ui.toolbarButtons.length);
-    const startX = w / 2 - ((ui.toolbarButtons.length - 1) * spacing) / 2;
-    ui.toolbarButtons.forEach((btn, i) => {
-        btn.setPosition(startX + i * spacing, h - 35);
+// Касания и колесо над панелью не доходят до Phaser: карта не двигается и не масштабируется.
+// Отпускание Phaser слушает на window — его глотаем, только если нажатие началось на панели.
+// Нажали на поле и отпустили над панелью — отпускание Phaser получает (pointerupoutside),
+// иначе он считает кнопку зажатой и карта «прилипает» к курсору.
+const PRESS_PAIRS = { mousedown: 'mouseup', touchstart: 'touchend', pointerdown: 'pointerup' };
+
+export function blockGameInput(el) {
+    Object.entries(PRESS_PAIRS).forEach(([down, up]) => {
+        let startedHere = false;
+        el.addEventListener(down, e => { startedHere = true; e.stopPropagation(); });
+        el.addEventListener(up, e => {
+            if (!startedHere) return;
+            startedHere = false;
+            e.stopPropagation();
+        });
+        // Нажали на панели, отпустили в другом месте — сброс
+        window.addEventListener(up, () => { startedHere = false; });
     });
+    el.addEventListener('wheel', e => e.stopPropagation());
 }
 
 export function updateInventoryUI() {
-    ui.inventoryText.setText(
-        `🪙 ${state.money} монет  |  ` +
-        `🌱 Семена: 🌾${state.inventory.seeds.wheat} 🥕${state.inventory.seeds.carrot} 🍎${state.inventory.seeds.apple}  |  ` +
-        `📦 Урожай: 🌾${state.inventory.harvest.wheat} 🥕${state.inventory.harvest.carrot} 🍎${state.inventory.harvest.apple}`
-    );
+    ui.money.textContent = state.money.toLocaleString('ru-RU');
+    Object.entries(ui.cropCounts).forEach(([id, el]) => { el.textContent = state.inventory.seeds[id]; });
 }
 
-// durationMs — сколько показывать; таймер прошлого предупреждения снимается, чтобы он не спрятал новое раньше срока
+// Вызывается каждый кадр из update(); текст меняется раз в игровую минуту
+export function updateClockUI() {
+    const t = ui.getDayTime();
+    const text = `День ${t.day}, ${String(t.hours).padStart(2, '0')}:${String(t.minutes).padStart(2, '0')}`;
+    if (text === ui.clockText) return;
+    ui.clockText = text;
+    ui.clock.textContent = text;
+}
+
+// Тост под верхней строкой. durationMs — сколько показывать; таймер прошлого тоста
+// снимается, чтобы он не спрятал новый раньше срока. scene тосту не нужен (таймер — setTimeout),
+// параметр оставлен: так showWarning вызывают farming.js, modals.js и main.js.
 export function showWarning(scene, text, durationMs = 3500) {
-    ui.warningText.setText(text).setVisible(true);
-    if (ui.warningTimer) ui.warningTimer.remove();
-    ui.warningTimer = scene.time.delayedCall(durationMs, () => ui.warningText.setVisible(false));
+    ui.toast.textContent = text;
+    ui.toast.hidden = false;
+    clearTimeout(ui.toastTimer);
+    ui.toastTimer = setTimeout(() => { ui.toast.hidden = true; }, durationMs);
+}
+
+// Склад — пока тостом (окно Склада — следующая подзадача «Интерфейса на телефоне»)
+function showStorage(scene) {
+    const list = (bag) => Object.entries(CROPS).map(([id, c]) => `${c.icon} ${bag[id]}`).join('  ');
+    showWarning(scene, `📦 Урожай: ${list(state.inventory.harvest)}\n🌱 Семена: ${list(state.inventory.seeds)}`);
 }
 
 export function spawnFloatingText(scene, tileX, tileY, text, color) {
@@ -141,61 +160,54 @@ export function spawnFloatingText(scene, tileX, tileY, text, color) {
     });
 }
 
+// Повторное нажатие на выбранный Посев открывает и закрывает подменю культур
+function onToolButton(scene, id) {
+    if (id === 'plant' && state.currentTool === 'plant') {
+        ui.cropSubmenu.hidden = !ui.cropSubmenu.hidden;
+        return;
+    }
+    setTool(scene, id);
+}
+
 export function setTool(scene, tool) {
     if (state.gameMode === 'game' && state.player.isMoving) {
         showWarning(scene, '⏳ Нельзя менять инструмент, пока персонаж в пути!');
         return;
     }
     state.currentTool = tool;
-
-    // У посева в подписи — выбранная культура
-    const label = (tool === 'plant')
-        ? `${toolLabel('plant')} (${CROPS[state.selectedCropType].name})`
-        : toolLabel(tool);
-
-    ui.statusText.setText(`Инструмент: ${label}`);
-    if (ui.playerToolLabel) ui.playerToolLabel.setText(label);
-    ui.cropSubmenuGroup.setVisible(tool === 'plant');
+    ui.cropSubmenu.hidden = tool !== 'plant';
+    markSelected();
 }
 
 export function selectCrop(cropKey) {
     state.selectedCropType = cropKey;
-    const toolName = `${toolLabel('plant')} (${CROPS[cropKey].name})`;
-    ui.statusText.setText(`Инструмент: ${toolName}`);
-    if (ui.playerToolLabel) ui.playerToolLabel.setText(`${TOOLS.plant.icon} ${CROPS[cropKey].name}`);
+    markSelected();
 }
 
-export function toggleGameDevMode(scene) {
-    if (state.player.isMoving) {
-        showWarning(scene, '⏳ Нельзя менять режим во время движения персонажа!');
-        return;
-    }
-    if (state.gameMode === 'game') {
-        state.gameMode = 'dev';
-        ui.modeToggleBtn.setText('🛠️ Режим: DEV').setBackgroundColor(COLORS.modeDev);
-        showWarning(scene, '🛠️ Включен Режим Разработчика. Быстрое редактирование клеток без ходьбы.');
-    } else {
-        state.gameMode = 'game';
-        ui.modeToggleBtn.setText('🎮 Режим: ИГРА').setBackgroundColor(COLORS.modeGame);
-        showWarning(scene, '🎮 Включен Игровой Режим. Фермер ходит к клеткам и использует инструмент.');
-    }
+// Подсветка выбранного инструмента и культуры, подпись над фермером
+function markSelected() {
+    Object.entries(ui.toolButtons).forEach(([id, btn]) => btn.classList.toggle('ui-active', id === state.currentTool));
+    Object.entries(ui.cropButtons).forEach(([id, btn]) => btn.classList.toggle('ui-active', id === state.selectedCropType));
+    if (ui.playerToolLabel) ui.playerToolLabel.setText(playerLabel());
+}
+
+// У посева — выбранная культура: «🌱 Пшеница»
+function playerLabel() {
+    return state.currentTool === 'plant'
+        ? `${TOOLS.plant.icon} ${CROPS[state.selectedCropType].name}`
+        : toolLabel(state.currentTool);
 }
 
 export function toggleCadastralLayer(scene) {
     state.isCadastralLayerActive = !state.isCadastralLayerActive;
+    ui.mapButton.classList.toggle('ui-active', state.isCadastralLayerActive);
     if (state.isCadastralLayerActive) {
-        ui.cadastralToggleBtn.setText('🗺️ Карта: ВКЛ').setBackgroundColor(COLORS.mapOn);
         // Контуры рисуются один раз; после покупки участка их перерисовывает окно покупки (ui/modals.js)
         renderCadastralOverlay(scene);
         showWarning(scene, '🗺️ Карта земель включена. Нажмите на любой участок, чтобы посмотреть его или купить.');
     } else {
-        ui.cadastralToggleBtn.setText('🗺️ Карта: ВЫКЛ').setBackgroundColor(COLORS.mapOff);
         clearCadastralOverlay();
     }
-}
-
-export function isPointerOverUI(pointer) {
-    return pointer.y < 60 || pointer.y > window.innerHeight - 75;
 }
 
 // Подпись инструмента следует за фермером; вызывается из update()

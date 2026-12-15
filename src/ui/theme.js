@@ -1,26 +1,16 @@
-// Тема интерфейса: цвета, стили текста и кнопок для ui/hud.js, ui/modals.js и подписей зданий в main.js.
+// Тема для того, что пока рисует Phaser: окна (ui/modals.js), подпись инструмента над фермером
+// и всплывающий текст (ui/hud.js), подписи зданий (main.js).
+// Панели игрока — HTML, их стиль — CSS-переменные в css/ui.css.
 // Стили — обычные объекты Phaser TextStyle; вариант с другим фоном — через spread:
-// { ...BUTTON.top, backgroundColor: COLORS.modeDev }.
+// { ...BUTTON.small, backgroundColor: COLORS.buy }.
 
 export const COLORS = {
-    panelBg: 0x11161d,          // фон верхней и нижней панелей
-    panelAlpha: 0.9,
-    gold: '#ffcc00',            // статус инструмента, заголовки окон, монеты
+    gold: '#ffcc00',            // заголовки окон
     marketTitle: '#00ccff',     // заголовок окна Рынка
     text: '#ffffff',
-    textMuted: '#aaaaaa',       // подсказка под панелью, кнопка «Отмена»
-    warning: '#ffdd55',
-    warningBg: '#000000ee',
+    textMuted: '#aaaaaa',       // кнопка «Отмена»
     labelBg: '#000000aa',       // подписи в мире: инструмент над фермером, название здания
     close: '#8b2626',           // кнопка «Закрыть»
-    modeGame: '#2b8a3e',        // переключатель режима: ИГРА
-    modeDev: '#c92a2a',         // переключатель режима: DEV
-    mapOff: '#3a4e68',          // кнопка «Карта»: выкл
-    mapOn: '#2a75d3',           // кнопка «Карта»: вкл
-    toolBtn: '#2d4c1e',         // кнопки инструментов
-    cropBtn: '#2c4f66',         // кнопки культур в подменю посева
-    submenuBg: 0x1a2636,
-    submenuStroke: 0x3d6b8a,
     buy: '#3d7224',             // «Купить» в Магазине семян
     sell: '#c98a2c',            // «Продать всё» на Рынке
     buyParcel: '#2b8a3e',       // «Купить участок»
@@ -39,10 +29,6 @@ export const MODAL = {
 };
 
 export const TEXT = {
-    status:    { fontSize: '14px', fill: COLORS.gold, fontStyle: 'bold' },
-    inventory: { fontSize: '13px', fill: COLORS.text, align: 'right' },
-    warning:   { fontSize: '14px', fill: COLORS.warning, backgroundColor: COLORS.warningBg, padding: { x: 12, y: 6 } },
-    legend:    { fontSize: '11px', fill: COLORS.textMuted },
     toolLabel: { fontSize: '11px', fill: COLORS.text, backgroundColor: COLORS.labelBg, padding: { x: 4, y: 2 } },
     buildingLabel: { fontSize: '12px', fill: COLORS.text, backgroundColor: COLORS.labelBg, padding: { x: 6, y: 4 } }, // название над зданием (main.js)
     floating:  { fontSize: '15px', fontStyle: 'bold', stroke: '#000000', strokeThickness: 3 }, // + fill: цвет надписи
@@ -53,9 +39,6 @@ export const TEXT = {
 };
 
 export const BUTTON = {
-    top:    { fontSize: '13px', fill: COLORS.text, padding: { x: 10, y: 6 } },  // + backgroundColor
-    tool:   { fontSize: '12px', fill: COLORS.text, backgroundColor: COLORS.toolBtn, padding: { x: 8, y: 8 } },
-    crop:   { fontSize: '12px', fill: COLORS.text, backgroundColor: COLORS.cropBtn, padding: { x: 8, y: 4 } },
     small:  { fontSize: '12px', fill: COLORS.text, padding: { x: 8, y: 5 } },   // + backgroundColor
     large:  { fontSize: '14px', fill: COLORS.text, padding: { x: 16, y: 10 } }, // + backgroundColor
     close:  { fontSize: '14px', fill: COLORS.text, backgroundColor: COLORS.close, padding: { x: 16, y: 6 } },

@@ -4,7 +4,8 @@
 Игра разбита на ES-модули без сборщика. `index.html` — только разметка, стили и подключение скриптов:
 1. `lib/phaser.min.js` — Phaser 4.3.0 локально (без CDN: работает без интернета, версия зафиксирована; обновлять заменой файла и записью в SOURCES);
 2. `assets/sprites.js` — 2.5D-спрайты (`window.SPRITES`);
-3. `<script type="module" src="src/main.js">` — сама игра.
+3. `<script type="module" src="src/main.js">` — сама игра;
+4. `css/ui.css` — раскладка и стиль панелей игрока (CSS-переменные в `:root`).
 
 `Phaser` и `window.SPRITES` — глобальные из обычных `<script>`, остальное только через `import`.
 
@@ -39,14 +40,14 @@
 | `systems/save.js` | ~280 | Сохранение без Phaser: `loadGame()` (чтение → перевод старых версий `MIGRATIONS` → проверка → применение к `state` и `PARCELS`; испорченное — в резерв, более новое — не трогать), `saveGame()`, `deleteSave()`, `watchOtherTabs()`. Подробности — «Сохранение» ниже |
 | `systems/clock.js` | ~60 | Игровые часы без Phaser: `tick(nowMs)` из `update()` (сам считает реальное время между кадрами), `advance(realDeltaMs)`, `setSpeed`, `setHidden` (автопауза), `skip(gameSeconds)`, `getGameTime`, `getEffectiveSpeed`, `getDayTime` (день и чч:мм вычисляются из `gameTime`). Значения — в `state.clock` |
 | `systems/character.js` | ~40 | `moveFarmerToAndExecute`, `updateFarmerMovement(scene, delta)` (шаг движения из `update()`: `FARMER.speed × delta`, не зависит от FPS) |
-| `systems/camera.js` | ~45 | `setupCameraControls`: перетаскивание, зум колесом, клик по клетке |
+| `systems/camera.js` | ~55 | `setupCameraControls`: перетаскивание, зум колесом, клик по клетке. Касание засчитывается, только если началось на холсте; отпускание не над холстом (`pointerupoutside`) — без клика |
 | `render/textures.js` | ~180 | `generateTexture`, функции `draw*`, `generate*Texture`, константы `BUILD_*` |
 | `render/board.js` | ~75 | `renderCell(x, y)` — текстуры одной клетки (после действия и покупки участка), `renderBoard` — все клетки (только при старте игры), рамка клетки под курсором (`createHoverGraphics`, `updateHover(tile)` — перерисовывает рамку, только если клетка сменилась) |
 | `render/cadastre.js` | ~65 | Кадастровый слой (`renderCadastralOverlay`, `clearCadastralOverlay`) и таблички «продаётся» (`renderParcelSigns`) |
-| `ui/hud.js` | ~200 | Объект `ui`, `createUI`, `repositionUI`, `updateInventoryUI`, `showWarning`, `spawnFloatingText`, `setTool`, `selectCrop`, `toggleGameDevMode`, `toggleCadastralLayer`, `isPointerOverUI`, `updatePlayerToolLabel` |
+| `ui/hud.js` | ~220 | Панели игрока **на HTML** (`<div id="hud">`, стиль — `css/ui.css`): монеты, дата и время, тост, кнопки Магазин / Рынок / Карта / Склад, инструменты и подменю посева (кнопки строятся из `TOOLS` и `CROPS`). Объект `ui`, `createUI(scene, { getDayTime, openShop, openMarket })`, `updateInventoryUI`, `updateClockUI` (из `update()`, DOM — только при смене минуты), `showWarning` (тост), `setTool`, `selectCrop`, `toggleCadastralLayer`, `blockGameInput` (общий для HTML поверх игры). В Phaser остаются подпись инструмента над фермером и `spawnFloatingText` |
 | `ui/modals.js` | ~150 | Окна `openShopModal`, `openMarketModal`, `openParcelPurchaseModal`, `closeModal`, `isModalOpen`; общая основа окна `createModal` (затемнение, панель, заголовок, кнопка закрытия) |
-| `ui/devPanel.js` | ~195 | DEV-панель (`createDevPanel(scene, { setSpeed, skipTime, getDayTime }, { resetSave })`, `toggleDevPanel`): FPS, число объектов, игровое время и скорость (пауза / ×1 / ×10 / ×60), «+1 игровой час», +монеты, сброс сохранения (с подтверждением). Функции часов и сброса передаёт `main.js` (ui не импортирует systems). **HTML поверх canvas**, а не объекты Phaser; стили `#dev-panel`, `#dev-toggle` — в `index.html`. Пока скрыта, обработчик кадра (`scene.events 'update'`) снят |
-| `ui/theme.js` | ~60 | Тема интерфейса: `COLORS` (цвета панелей, кнопок, заголовков), `MODAL` (затемнение и панели окон), `TEXT` (стили надписей, в том числе подписи здания для `main.js`), `BUTTON` (стили кнопок). Новые цвета и стили интерфейса — сюда |
+| `ui/devPanel.js` | ~195 | DEV-панель (`createDevPanel(scene, { setSpeed, skipTime, getDayTime }, { resetSave })`, `toggleDevPanel`): FPS, число объектов, игровое время и скорость (пауза / ×1 / ×10 / ×60), «+1 игровой час», +монеты, сброс сохранения (с подтверждением), переключатель «Режим: ИГРА / DEV». Функции часов и сброса передаёт `main.js` (ui не импортирует systems). **HTML поверх canvas**, а не объекты Phaser; стили `#dev-panel`, `#dev-toggle` — в `index.html`. Пока скрыта, обработчик кадра (`scene.events 'update'`) снят |
+| `ui/theme.js` | ~45 | Тема того, что пока рисует Phaser: `COLORS`, `MODAL` (затемнение и панели окон), `TEXT` (надписи окон, подпись над фермером и зданием, всплывающий текст), `BUTTON` (кнопки окон). Стиль HTML-панелей — не здесь, а в `css/ui.css` |
 
 ### Направление зависимостей
 Кто кого может импортировать (стрелка — «импортирует»):
@@ -64,14 +65,15 @@ main            → всё
 - `ui` → render, state, core, config и другие ui (`modals` → `hud`, `theme`); systems не импортирует — связь ui и systems только через колбэки из `main.js`. `main` связывает всё.
 - Циклических импортов нет. Если нижнему слою нужно вызвать верхний, это делается через параметр или колбэк, а не через импорт:
   - `initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderCell, open*Modal })` — `main.js` передаёт в `systems/farming.js` функции интерфейса и отрисовки;
-  - `setupCameraControls(scene, { isPointerOverUI, isModalOpen, onTileClick })` — камера не знает, что делает клик по клетке;
+  - `setupCameraControls(scene, { isModalOpen, onTileClick })` — камера не знает, что делает клик по клетке;
+  - `createUI(scene, { getDayTime, openShop, openMarket })` — время и окна для кнопок панели (`hud` не импортирует `modals`: `modals` импортирует `hud`);
   - `renderParcelSigns(scene, onSignClick)` — клик по табличке открывает окно покупки, его передаёт вызывающий;
   - `createDevPanel(scene, { setSpeed, skipTime, getDayTime }, { resetSave })` — DEV-панель управляет часами и сбрасывает сохранение через функции из `main.js`.
 
 ### Состояние
 - **`state`** (`state/gameState.js`) — всё, что меняется во время игры: `money`, `gameMode`, `currentTool`, `selectedCropType`, `isCadastralLayerActive`, `inventory`, `farmGrid`, `clock` (`gameTime` — игровые секунды с начала игры, `speed` — выбранная скорость, 0 — пауза), `player` (фермер). Импортированную переменную в ES-модуле нельзя переприсвоить, а поле объекта можно: `state.money -= 10` работает из любого модуля. Новые изменяемые значения добавлять сюда же.
 - **Новое окно** строится через `createModal(scene, { width, height, theme, title, titleY, closeY, … }, container => { … })` в `ui/modals.js`: она закрывает прежнее окно, строит затемнение, панель и заголовок, вызывает переданную функцию (та добавляет содержимое в `container`), последней добавляет кнопку закрытия — она всегда поверх содержимого — и запоминает окно в `uiGroup` и `ui.activeModalContainer`.
-- **`ui`** (`ui/hud.js`) — ссылки на объекты интерфейса (`statusText`, `inventoryText`, `warningText` и его таймер `warningTimer`, кнопки, `toolbarButtons`, `cropSubmenuGroup`, `playerToolLabel`, `activeModalContainer`).
+- **`ui`** (`ui/hud.js`) — ссылки на элементы интерфейса: HTML (`root`, `money`, `clock`, `toast` и его таймер `toastTimer`, `toolButtons`, `cropButtons`, `cropCounts`, `cropSubmenu`, `mapButton`) и Phaser (`playerToolLabel`, `activeModalContainer`).
 - Графика слоёв живёт внутри своего модуля: `hoverGraphics` — `render/board.js`, `cadastralGraphics` и таблички — `render/cadastre.js`, состояние перетаскивания — `systems/camera.js`.
 - Исключения, оставшиеся от прототипа: `gridConfig.originX` выставляется в `create()` по ширине экрана; `parcel.owner` в `PARCELS` меняется при покупке участка — в сохранение идёт отдельно, списком `ownedParcels`.
 
@@ -105,8 +107,10 @@ main            → всё
 - Спрайт рендерится ×2 и выводится с `scale: 0.5` — чётко при зуме.
 
 ### HTML поверх игры
-- Первый такой элемент — DEV-панель (`ui/devPanel.js`); по решению «Движок…» туда же со временем переедут окна интерфейса.
-- Phaser слушает `mouseup` и `touchend` не только на canvas, но и на `window` (`input.windowEvents`): отпускание кнопки над HTML-элементом он засчитывает как `pointerup` и, значит, как клик по клетке под ним. Поэтому у HTML-элемента поверх игры останавливается всплытие `mousedown/mouseup/touchstart/touchend/pointerdown/pointerup` (`blockGameInput` в `devPanel.js`).
+- DEV-панель (`ui/devPanel.js`) и панели игрока (`ui/hud.js`, `#hud`); окна переедут следующей подзадачей «Интерфейса на телефоне». Слой `#hud` сам пропускает касания к холсту (`pointer-events: none`), нажимаются только панели.
+- Phaser слушает `mousedown`/`touchstart` на canvas, а `mouseup`/`touchend` — ещё и на `window` (`input.windowEvents`). Поэтому у HTML-элемента поверх игры вызывается `blockGameInput(el)` (`ui/hud.js`): нажатие и колесо над ним до Phaser не доходят (карта не двигается и не масштабируется), а отпускание глотается, **только если нажатие началось на этом элементе**. Нажали на поле и отпустили над панелью — Phaser получает отпускание как `pointerupoutside` (клика по клетке нет), иначе он считал бы кнопку зажатой и карта «прилипала» к курсору.
+- Рамка клетки под курсором прячется, когда мышь ушла с холста на панель (`scene.input.isOver`).
+- Нажатия кнопок — по `click`: он приходит после отпускания.
 
 ### Камеры
 - `mainCam` (= `cameras.main`) показывает `worldGroup`, игнорирует `uiGroup`. Перемещение и зум.
@@ -120,7 +124,7 @@ main            → всё
 - Глубина отрисовки: объект на клетке — `x + y + DEPTH.<слой>`, слои поверх мира (кадастр, рамка под курсором, подпись инструмента) — фиксированные `DEPTH.<слой>`. Значения и порядок слоёв — только в `config/depth.js`; чисел в `setDepth` в коде нет.
 
 ### Известные слабые места
-- `isPointerOverUI()` проверяет высоту экрана жёсткими числами (B5, B17).
+- Окна Магазина, Рынка и участка ещё на Phaser: HTML-панели остаются над их затемнением и нажимаются (до подзадачи «Окна на HTML»).
 
 ## Целевая структура (этап 0) — ✅ выполнено
 Разбиение на ES-модули без сборщика сделано (см. «Сейчас» и DECISIONS «ES-модули без сборщика»). Из прежнего плана файлы появятся вместе со своими задачами, пустых заготовок нет:

@@ -1,12 +1,12 @@
 // DEV-панель для замеров и тестов: FPS, число объектов сцены, игровое время и его скорость,
-// +монеты, сброс сохранения.
+// +монеты, сброс сохранения, переключатель «Режим: ИГРА / DEV» (DECISIONS 2026-12-15 «Интерфейс на телефоне»).
 // Сделана на HTML поверх canvas, а не объектами Phaser: не попадает в счётчик объектов,
 // не зависит от камер и uiGroup (B16). Стили — #dev-panel и #dev-toggle в index.html.
 // Включение: клавиша ` (на русской раскладке — «ё», ловим по e.code) или кнопка DEV,
 // которая показывается только при параметре ?dev в адресе (для телефона).
 import { state } from '../state/gameState.js';
 import { TIME } from '../config/time.js';
-import { showWarning, updateInventoryUI } from './hud.js';
+import { showWarning, updateInventoryUI, blockGameInput } from './hud.js';
 
 const UPDATE_MS = 500;      // цифры обновляются раз в 0,5 с, а не каждый кадр
 const MIN_WINDOW_MS = 5000; // минимальный FPS — за последние 5 с
@@ -19,6 +19,7 @@ const dev = {
     clock: null,            // функции часов из main.js: { setSpeed, skipTime, getDayTime } (ui не импортирует systems)
     save: null,             // функции сохранения из main.js: { resetSave }
     root: null,             // <div id="dev-panel">
+    modeButton: null,       // «Режим: ИГРА / DEV»
     fields: {},             // элементы, в которые пишутся цифры
     visible: false,
     lastFrame: 0,           // performance.now() прошлого кадра
@@ -79,10 +80,16 @@ function buildPanel() {
             <button data-a="skip">+1 игровой час</button>
         </div>
         <div class="dev-buttons">
+            <button data-a="mode"></button>
+        </div>
+        <div class="dev-buttons">
             <button data-a="money">+${ADD_MONEY} 🪙</button>
             <button data-a="reset">Сбросить сохранение</button>
         </div>`;
     root.querySelectorAll('[data-f]').forEach(el => { dev.fields[el.dataset.f] = el; });
+    dev.modeButton = root.querySelector('[data-a="mode"]');
+    dev.modeButton.addEventListener('click', toggleGameDevMode);
+    writeMode();
     root.querySelector('[data-a="money"]').addEventListener('click', addMoney);
     root.querySelector('[data-a="reset"]').addEventListener('click', resetSave);
     root.querySelectorAll('[data-speed]').forEach(btn => {
@@ -96,11 +103,23 @@ function buildPanel() {
     return root;
 }
 
-// Phaser слушает mouseup / touchend на window: без этого отпускание кнопки над панелью
-// засчитывается как клик по клетке под ней
-function blockGameInput(el) {
-    ['mousedown', 'mouseup', 'touchstart', 'touchend', 'pointerdown', 'pointerup', 'wheel']
-        .forEach(type => el.addEventListener(type, e => e.stopPropagation()));
+// «Режим: DEV» — клик по клетке выполняет действие сразу, без ходьбы фермера
+function toggleGameDevMode() {
+    if (state.player.isMoving) {
+        showWarning(dev.scene, '⏳ Нельзя менять режим во время движения персонажа!');
+        return;
+    }
+    state.gameMode = state.gameMode === 'game' ? 'dev' : 'game';
+    writeMode();
+    showWarning(dev.scene, state.gameMode === 'dev'
+        ? '🛠️ Включен Режим Разработчика. Быстрое редактирование клеток без ходьбы.'
+        : '🎮 Включен Игровой Режим. Фермер ходит к клеткам и использует инструмент.');
+}
+
+function writeMode() {
+    const isDev = state.gameMode === 'dev';
+    dev.modeButton.textContent = isDev ? '🛠️ Режим: DEV' : '🎮 Режим: ИГРА';
+    dev.modeButton.classList.toggle('dev-active', isDev);
 }
 
 function speedLabel(speed) {

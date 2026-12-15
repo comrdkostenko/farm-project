@@ -1,0 +1,194 @@
+/* Интерфейс игрока поверх холста (src/ui/hud.js): раскладка по DECISIONS 2026-12-15
+   «Интерфейс на телефоне» и art/reference/ui-style-final-main.png.
+   Оформление пока временное (этап 8): цвета, размеры и скругления — только переменными ниже,
+   смена стиля = правка переменных, без перестройки разметки. */
+
+:root {
+    /* Размеры */
+    --ui-edge: 8px;              /* отступ панелей от края экрана (плюс безопасная зона) */
+    --ui-gap: 6px;               /* промежуток между кнопками */
+    --ui-pad: 6px;               /* внутренний отступ панели */
+    --ui-radius: 8px;
+    --ui-btn: 56px;              /* кнопки зданий справа (не меньше 48 px — под палец) */
+    --ui-tool-w: 84px;           /* кнопка инструмента: ширина... */
+    --ui-tool-h: 56px;           /* ...и высота */
+    --ui-top-h: 40px;            /* плашки монет и времени */
+    --ui-icon: 22px;             /* эмодзи-иконка на кнопке */
+    --ui-font: 14px;
+    --ui-font-small: 12px;       /* подписи под иконками */
+
+    /* Цвета (временные, тёмные — как прежний интерфейс) */
+    --ui-panel-bg: rgba(17, 22, 29, 0.9);
+    --ui-btn-bg: #2a3646;
+    --ui-btn-active: #2d6a4f;
+    --ui-btn-border: rgba(255, 255, 255, 0.15);
+    --ui-accent: #ffcc00;        /* рамка выбранного, монеты */
+    --ui-text: #ffffff;
+    --ui-text-muted: #aaaaaa;
+    --ui-toast-bg: rgba(0, 0, 0, 0.85);
+    --ui-toast-text: #ffdd55;
+
+    /* Безопасная зона (вырез камеры, полоска «домой») — работает с viewport-fit=cover */
+    --ui-top: calc(var(--ui-edge) + env(safe-area-inset-top, 0px));
+    --ui-bottom: calc(var(--ui-edge) + env(safe-area-inset-bottom, 0px));
+    --ui-left: calc(var(--ui-edge) + env(safe-area-inset-left, 0px));
+    --ui-right: calc(var(--ui-edge) + env(safe-area-inset-right, 0px));
+}
+
+/* Слой интерфейса: сам пропускает касания к холсту, нажимаются только панели */
+#hud {
+    position: fixed;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+    color: var(--ui-text);
+    font-size: var(--ui-font);
+}
+#hud > * { pointer-events: auto; }
+#hud [hidden] { display: none !important; }
+
+#hud button {
+    font: inherit;
+    color: inherit;
+    border: 1px solid var(--ui-btn-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-btn-bg);
+    padding: 0;
+    cursor: pointer;
+    touch-action: manipulation;   /* без задержки и увеличения по двойному касанию */
+    -webkit-tap-highlight-color: transparent;
+}
+#hud button.ui-active {
+    background: var(--ui-btn-active);
+    border-color: var(--ui-accent);
+}
+
+/* Кнопка: иконка сверху, подпись снизу. Слова не переносятся и не обрезаются:
+   кнопка шире, если подпись не влезла. */
+.ui-iconbtn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    white-space: nowrap;
+    line-height: 1.1;
+}
+.ui-iconbtn .ui-icon { font-size: var(--ui-icon); line-height: 1; }
+.ui-iconbtn .ui-label { font-size: var(--ui-font-small); padding: 0 4px; }
+
+/* Сверху: монеты слева, дата и время справа */
+.ui-chip {
+    position: absolute;
+    top: var(--ui-top);
+    height: var(--ui-top-h);
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    background: var(--ui-panel-bg);
+    border-radius: var(--ui-radius);
+    font-weight: bold;
+    white-space: nowrap;
+    pointer-events: none;         /* только смотреть */
+}
+.ui-money { left: var(--ui-left); color: var(--ui-accent); }
+.ui-clock { right: var(--ui-right); }
+
+/* Тост — под верхней строкой, по центру */
+.ui-toast {
+    position: absolute;
+    top: calc(var(--ui-top) + var(--ui-top-h) + var(--ui-edge));
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: min(560px, calc(100% - 2 * var(--ui-edge)));
+    box-sizing: border-box;
+    padding: 6px 12px;
+    background: var(--ui-toast-bg);
+    color: var(--ui-toast-text);
+    border-radius: var(--ui-radius);
+    text-align: center;
+    white-space: pre-line;        /* \n в тексте предупреждения — перенос строки */
+    pointer-events: none;
+}
+/* С кнопкой DEV (?dev) тост не заходит на неё: она слева под монетами */
+body:has(#dev-toggle) .ui-toast { max-width: min(560px, calc(100% - 2 * (var(--ui-edge) + 56px))); }
+
+/* Справа внизу: Магазин, Рынок, Карта, Склад — столбец */
+.ui-buildings {
+    position: absolute;
+    right: var(--ui-right);
+    bottom: var(--ui-bottom);
+    display: grid;
+    grid-template-columns: minmax(var(--ui-btn), max-content);  /* шире, если подпись не влезла */
+    grid-auto-rows: var(--ui-btn);
+    gap: var(--ui-gap);
+}
+
+/* Снизу слева: подменю посева над панелью инструментов */
+.ui-tools {
+    position: absolute;
+    left: var(--ui-left);
+    bottom: var(--ui-bottom);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--ui-gap);
+}
+.ui-toolbar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(var(--ui-tool-w), auto));  /* телефон в портрете: 2×3 */
+    grid-auto-rows: var(--ui-tool-h);
+    gap: var(--ui-gap);
+    padding: var(--ui-pad);
+    background: var(--ui-panel-bg);
+    border-radius: calc(var(--ui-radius) + 2px);
+}
+.ui-crops {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-gap);
+    padding: var(--ui-pad);
+    background: var(--ui-panel-bg);
+    border-radius: calc(var(--ui-radius) + 2px);
+}
+.ui-crops button {
+    height: 44px;
+    min-width: 56px;
+    padding: 0 10px !important;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+.ui-crops .ui-icon { font-size: 20px; }
+.ui-crops .ui-count { font-weight: bold; }
+.ui-crops .ui-close {
+    width: 44px;
+    min-width: 44px;
+    justify-content: center;
+    background: transparent;
+    border-color: transparent;
+    color: var(--ui-text-muted);
+}
+
+/* Альбомная ориентация и широкий экран (ПК): инструменты — в один ряд */
+@media (orientation: landscape), (min-width: 700px) {
+    .ui-toolbar { grid-template-columns: repeat(6, minmax(var(--ui-tool-w), auto)); }
+}
+
+/* Низкий экран (телефон в альбомной с панелями браузера): столбец из 4 кнопок
+   не помещается под строкой времени — сетка 2×2.
+   Порог: верх (8 + 40 + 8) + столбец (4 × 56 + 3 × 6 = 242) + низ 8 ≈ 306 px.
+   Сетка 2×2 шире столбца — кнопки инструментов чуть меньше, чтобы ряд не заходил под неё
+   (на 667 px: ряд 6 × 72 + отступы ≈ 474 px, сетка начинается с ~533 px) */
+@media (max-height: 320px) {
+    :root {
+        --ui-tool-w: 72px;
+        --ui-tool-h: 50px;
+        --ui-font-small: 11px;
+    }
+    .ui-buildings { grid-template-columns: repeat(2, minmax(var(--ui-btn), max-content)); }
+}
