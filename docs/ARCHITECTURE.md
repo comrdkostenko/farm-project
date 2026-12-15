@@ -20,7 +20,7 @@
 ### Модули
 | Модуль | Строк | Что внутри |
 |---|---|---|
-| `src/main.js` | ~230 | Точка входа: `loadSprites()` → `new Phaser.Game`, конфиг Phaser, сцена `preload / create / update`, клик по клетке `onTileClick`. Связывает модули: передаёт функции ui/render в systems |
+| `src/main.js` | ~245 | Точка входа: `loadSprites()` → `new Phaser.Game`, конфиг Phaser, сцена `preload / create / update`, клик по клетке `onTileClick`. Связывает модули: передаёт функции ui/render в systems |
 | `config/world.js` | ~40 | `gridConfig`, `ZONES`, `ROAD_COLS/ROWS`, `WATER_ZONE`, `FOREST_ZONE`, `getBiome`, `getOwnerType` |
 | `config/parcels.js` | ~40 | `PARCELS`, `getParcelForTile` |
 | `config/buildings.js` | ~20 | `BUILDINGS`, `getBuildingAt` |
@@ -34,7 +34,7 @@
 | `config/cells.js` | ~30 | `CELL` — состояния клетки, `CELL_TEXTURE` — текстура земли по состоянию (сухая / политая), `getCellTextureKey(cell)` |
 | `state/gameState.js` | ~50 | Объект `state` (всё изменяемое состояние игры) и создание `farmGrid` |
 | `core/iso.js` | ~25 | `getTileCoords`, `getTileCenterWorld` — математика координат |
-| `systems/farming.js` | ~170 | `executeTileAction` (вся логика инструментов); рост: `updateGrowth()` (тик из `update()` по индексу растущих клеток `growing`), `getGrowthDelay` (время стадии в игровых секундах с учётом полива), `removeCrop` (убирает посадку и из индекса) |
+| `systems/farming.js` | ~185 | `executeTileAction` (вся логика инструментов); рост: `updateGrowth()` (тик из `update()` по индексу растущих клеток `growing`), `getGrowthDelay` (время стадии в игровых секундах с учётом полива), `removeCrop` (убирает посадку и из индекса) |
 | `systems/clock.js` | ~60 | Игровые часы без Phaser: `tick(nowMs)` из `update()` (сам считает реальное время между кадрами), `advance(realDeltaMs)`, `setSpeed`, `setHidden` (автопауза), `skip(gameSeconds)`, `getGameTime`, `getEffectiveSpeed`, `getDayTime` (день и чч:мм вычисляются из `gameTime`). Значения — в `state.clock` |
 | `systems/character.js` | ~40 | `moveFarmerToAndExecute`, `updateFarmerMovement(scene, delta)` (шаг движения из `update()`: `FARMER.speed × delta`, не зависит от FPS) |
 | `systems/camera.js` | ~45 | `setupCameraControls`: перетаскивание, зум колесом, клик по клетке |
@@ -43,7 +43,7 @@
 | `render/cadastre.js` | ~65 | Кадастровый слой (`renderCadastralOverlay`, `clearCadastralOverlay`) и таблички «продаётся» (`renderParcelSigns`) |
 | `ui/hud.js` | ~200 | Объект `ui`, `createUI`, `repositionUI`, `updateInventoryUI`, `showWarning`, `spawnFloatingText`, `setTool`, `selectCrop`, `toggleGameDevMode`, `toggleCadastralLayer`, `isPointerOverUI`, `updatePlayerToolLabel` |
 | `ui/modals.js` | ~150 | Окна `openShopModal`, `openMarketModal`, `openParcelPurchaseModal`, `closeModal`, `isModalOpen`; общая основа окна `createModal` (затемнение, панель, заголовок, кнопка закрытия) |
-| `ui/devPanel.js` | ~180 | DEV-панель (`createDevPanel(scene, { setSpeed, skipTime, getDayTime })`, `toggleDevPanel`): FPS, число объектов, игровое время и скорость (пауза / ×1 / ×10 / ×60), «+1 игровой час», +монеты, сброс сохранения. Функции часов передаёт `main.js` (ui не импортирует systems). **HTML поверх canvas**, а не объекты Phaser; стили `#dev-panel`, `#dev-toggle` — в `index.html`. Пока скрыта, обработчик кадра (`scene.events 'update'`) снят |
+| `ui/devPanel.js` | ~190 | DEV-панель (`createDevPanel(scene, { setSpeed, skipTime, getDayTime })`, `toggleDevPanel`): FPS, число объектов, игровое время и скорость (пауза / ×1 / ×10 / ×60), «+1 игровой час», +монеты, сброс сохранения. Функции часов передаёт `main.js` (ui не импортирует systems). **HTML поверх canvas**, а не объекты Phaser; стили `#dev-panel`, `#dev-toggle` — в `index.html`. Пока скрыта, обработчик кадра (`scene.events 'update'`) снят |
 | `ui/theme.js` | ~60 | Тема интерфейса: `COLORS` (цвета панелей, кнопок, заголовков), `MODAL` (затемнение и панели окон), `TEXT` (стили надписей, в том числе подписи здания для `main.js`), `BUTTON` (стили кнопок). Новые цвета и стили интерфейса — сюда |
 
 ### Направление зависимостей
