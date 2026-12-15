@@ -14,8 +14,7 @@ import { state } from '../state/gameState.js';
 import { getGameTime } from './clock.js';
 
 // Индекс растущих клеток (ключ y * ширина + x), чтобы тик не обходил все 1600 клеток.
-// Производные данные: в сохранение не идут, при загрузке собираются заново из farmGrid
-// (клетки, где crop.nextStageAt !== null) — задача «Сохранение».
+// Производные данные: в сохранение не идут, после загрузки собираются заново — rebuildGrowing().
 const growing = new Set();
 
 const hooks = {
@@ -166,6 +165,18 @@ export function updateGrowth() {
         }
         if (crop.nextStageAt === null) growing.delete(key);
         hooks.renderCell(x, y);
+    }
+}
+
+// Индекс растущих клеток заново по farmGrid (клетки, где crop.nextStageAt !== null) —
+// после загрузки сохранения (main.js). Полный обход — только при старте.
+export function rebuildGrowing() {
+    growing.clear();
+    for (let y = 0; y < gridConfig.height; y++) {
+        for (let x = 0; x < gridConfig.width; x++) {
+            const crop = state.farmGrid[y][x].crop;
+            if (crop && crop.nextStageAt !== null) growing.add(cellKey(x, y));
+        }
     }
 }
 
