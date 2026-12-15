@@ -11,7 +11,7 @@ import { state } from './state/gameState.js';
 import { BUILD_CANVAS_W, BUILD_CANVAS_H, BUILD_ORIGIN_Y, generateTexture, drawIsoTile, drawWaterTile, drawForestTile,
          drawBuilding2x2, generateCropTextures, generateFarmerTexture, generateSignTexture } from './render/textures.js';
 import { renderBoard, createHoverGraphics, clearHover, drawHover } from './render/board.js';
-import { createCadastralGraphics, renderCadastralOverlay, renderParcelSigns } from './render/cadastre.js';
+import { createCadastralGraphics, renderParcelSigns } from './render/cadastre.js';
 import { initFarming, executeTileAction } from './systems/farming.js';
 import { moveFarmerToAndExecute, updateFarmerMovement } from './systems/character.js';
 import { setupCameraControls } from './systems/camera.js';
@@ -226,9 +226,5 @@ function update() {
         const worldPoint = scene.mainCam.getWorldPoint(pointer.x, pointer.y);
         const tile = getTileCoords(worldPoint.x, worldPoint.y);
         if (tile) drawHover(tile);
-    }
-
-    if (state.isCadastralLayerActive) {
-        renderCadastralOverlay(scene);
     }
 }
