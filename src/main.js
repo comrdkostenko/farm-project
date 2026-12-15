@@ -6,6 +6,7 @@ import { getParcelForTile } from './config/parcels.js';
 import { BUILDINGS, getBuildingAt } from './config/buildings.js';
 import { TILE_PALETTE } from './config/palette.js';
 import { DEPTH } from './config/depth.js';
+import { ENGINE } from './config/engine.js';
 import { getTileCoords, getTileCenterWorld } from './core/iso.js';
 import { state } from './state/gameState.js';
 import { BUILD_CANVAS_W, BUILD_CANVAS_H, BUILD_ORIGIN_Y, generateTexture, drawIsoTile, drawWaterTile, drawForestTile,
@@ -31,6 +32,7 @@ const config = {
     height: window.innerHeight,
     parent: 'game-container',
     backgroundColor: '#111a10',
+    fps: { limit: ENGINE.fpsLimit }, // почему не 60 — в config/engine.js (B23)
     scale: {
         mode: Phaser.Scale.RESIZE,
         autoCenter: Phaser.Scale.CENTER_BOTH
