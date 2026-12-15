@@ -103,8 +103,9 @@ function preload() {
 function create() {
     const scene = this;
 
+    // Все объекты мира. Камера одна (DECISIONS 2026-12-15 «Одна камера вместо двух»); группа пригодится,
+    // если появится вторая камера — мини-карта, обзор
     scene.worldGroup = scene.add.group();
-    scene.uiGroup = scene.add.group();
 
     // Генерация мирового поля
     for (let y = 0; y < gridConfig.height; y++) {
@@ -185,12 +186,8 @@ function create() {
     createUI(scene, { getDayTime, openShop: openShopModal, openMarket: openMarketModal, openStorage: openStorageModal });
     createDevPanel(scene, { setSpeed, skipTime, getDayTime }, { resetSave });
 
-    // Камеры
+    // Камера одна — мир; интерфейс игрока — HTML поверх холста
     scene.mainCam = scene.cameras.main;
-    scene.uiCam = scene.cameras.add(0, 0, scene.scale.width, scene.scale.height);
-
-    scene.mainCam.ignore(scene.uiGroup);
-    scene.uiCam.ignore(scene.worldGroup);
 
     const fieldWidth = (gridConfig.width + gridConfig.height) * (gridConfig.tileWidth / 2);
     const fieldHeight = (gridConfig.width + gridConfig.height) * (gridConfig.tileHeight / 2);
@@ -222,16 +219,12 @@ function create() {
         showWarning(scene, '⚠️ Браузер не даёт сохранять игру — прогресс не сохранится.');
     }
 
-    scene.scale.on('resize', (gameSize) => {
-        // Панели игрока — HTML, их раскладку при повороте экрана ведёт css/ui.css
-        scene.uiCam.setSize(gameSize.width, gameSize.height);
-    });
     watchScreenSize(scene);
 }
 
 // Размер экрана поменялся (поворот, окно, панель адреса, экранная клавиатура) — холст под новый CSS-размер × k.
 // visualViewport ловит изменения, о которых window 'resize' на телефоне сообщает не всегда.
-// Пересчёт — не чаще раза за кадр. Камеры в (0, 0) размером с прежний экран Phaser подгоняет сам;
+// Пересчёт — не чаще раза за кадр. Размер камеры (она в (0, 0) размером с прежний экран) Phaser подгоняет сам;
 // середину вида мира сохраняем, чтобы карта не уезжала при повороте.
 function watchScreenSize(scene) {
     let pending = false;

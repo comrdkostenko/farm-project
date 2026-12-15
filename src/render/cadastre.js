@@ -62,9 +62,6 @@ export function renderParcelSigns(scene, onSignClick) {
 
             signSprite.on('tap', () => onSignClick(p));   // 'tap' — от systems/camera.js (B11)
             scene.worldGroup.add(signSprite);
-            // После покупки участка таблички создаются заново, когда камеры уже настроены:
-            // camera.ignore(worldGroup) их не помечал — без этого их рисует и камера интерфейса (B16)
-            if (scene.uiCam) scene.uiCam.ignore(signSprite);
             parcelSignSprites.push(signSprite);
         }
     });
