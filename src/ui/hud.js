@@ -1,14 +1,14 @@
 // Интерфейс игрока поверх игры — HTML-элементы (#hud), а не объекты Phaser:
 // монеты и время сверху, тосты, кнопки зданий справа внизу, инструменты и подменю посева снизу слева.
 // Раскладка и стиль — css/ui.css (DECISIONS 2026-12-15 «Интерфейс на телефоне»).
-// В Phaser остаются подпись инструмента над фермером (worldGroup) и всплывающий текст.
+// В Phaser остаются подпись инструмента над фермером и всплывающий текст (оба в worldGroup).
 import { CROPS } from '../config/crops.js';
 import { DEPTH } from '../config/depth.js';
 import { TOOLS, toolLabel } from '../config/tools.js';
 import { getTileCenterWorld } from '../core/iso.js';
 import { state } from '../state/gameState.js';
 import { clearCadastralOverlay, renderCadastralOverlay } from '../render/cadastre.js';
-import { TEXT } from './theme.js';
+import { TEXT, FLOATING } from './theme.js';
 
 // Ссылки на объекты интерфейса: создаются в createUI() (окна — в ui/modals.js)
 export const ui = {
@@ -25,6 +25,7 @@ export const ui = {
     cropSubmenu: null,
     mapButton: null,
     playerToolLabel: null,      // подпись инструмента над фермером (в worldGroup)
+    floatingTexts: [],          // пул всплывающего текста (в worldGroup), порядок — по времени последнего показа
     activeModal: null,          // открытое окно (<div id="modal">, ui/modals.js)
     onInventoryChange: null     // обновить открытое окно при смене монет и запасов (ставит ui/modals.js)
 };
@@ -95,6 +96,8 @@ export function createUI(scene, actions) {
 
     ui.playerToolLabel = scene.add.text(0, 0, playerLabel(), TEXT.toolLabel).setOrigin(0.5).setDepth(DEPTH.TOOL_LABEL);
     scene.worldGroup.add(ui.playerToolLabel);
+
+    for (let i = 0; i < FLOATING.poolStart; i++) createFloatingText(scene);
 }
 
 function iconButton(icon, label, attrs) {
@@ -147,17 +150,44 @@ export function showWarning(scene, text, durationMs = 3500) {
     ui.toastTimer = setTimeout(() => { ui.toast.hidden = true; }, durationMs);
 }
 
+// Всплывающий текст над клеткой. Объекты из пула ui.floatingTexts: новая текстура на каждое действие
+// не создаётся (B21). Свободных нет — создаём новый, пока их меньше FLOATING.poolMax, иначе берём тот,
+// что показывается дольше всех. Это обычный Text (Canvas), а не BitmapText, — чтобы оставались эмодзи.
 export function spawnFloatingText(scene, tileX, tileY, text, color) {
+    const pool = ui.floatingTexts;
+    const t = pool.find(o => !o.active) || (pool.length < FLOATING.poolMax ? createFloatingText(scene) : pool[0]);
+    scene.tweens.killTweensOf(t);   // занятый объект: прежний подъём не должен спрятать новую надпись
+    pool.splice(pool.indexOf(t), 1);
+    pool.push(t);
+
+    // Цвет — прямо в стиль: setFill перерисовал бы текстуру, а потом ещё раз setText. Так — одна перерисовка
+    const colorChanged = t.style.color !== color;
+    t.style.color = color;
+    if (t.text !== text) t.setText(text);
+    else if (colorChanged) t.updateText();
+
     const pos = getTileCenterWorld(tileX, tileY);
-    const floatText = scene.add.text(pos.x, pos.y - 15, text, { ...TEXT.floating, fill: color }).setOrigin(0.5).setDepth(tileX + tileY + DEPTH.FLOATING_TEXT);
+    t.setPosition(pos.x, pos.y - FLOATING.offsetY)
+        .setDepth(tileX + tileY + DEPTH.FLOATING_TEXT)
+        .setAlpha(1)
+        .setVisible(true)
+        .setActive(true);
 
     scene.tweens.add({
-        targets: floatText,
-        y: pos.y - 50,
+        targets: t,
+        y: pos.y - FLOATING.offsetY - FLOATING.rise,
         alpha: 0,
-        duration: 1200,
-        onComplete: () => floatText.destroy()
+        duration: FLOATING.durationMs,
+        onComplete: () => t.setVisible(false).setActive(false)
     });
+}
+
+// Скрытый свободный объект пула (active = false — свободен)
+function createFloatingText(scene) {
+    const t = scene.add.text(0, 0, '', TEXT.floating).setOrigin(0.5).setVisible(false).setActive(false);
+    scene.worldGroup.add(t);
+    ui.floatingTexts.push(t);
+    return t;
 }
 
 // Повторное нажатие на выбранный Посев открывает и закрывает подменю культур
