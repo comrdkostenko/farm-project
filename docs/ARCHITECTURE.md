@@ -20,7 +20,7 @@
 ### Модули
 | Модуль | Строк | Что внутри |
 |---|---|---|
-| `src/main.js` | ~245 | Точка входа: `loadSprites()` → `new Phaser.Game`, конфиг Phaser, сцена `preload / create / update`, клик по клетке `onTileClick`. Связывает модули: передаёт функции ui/render в systems |
+| `src/main.js` | ~280 | Точка входа: `loadGame()` + `rebuildGrowing()` → `loadSprites()` → `new Phaser.Game`, конфиг Phaser, сцена `preload / create / update`, клик по клетке `onTileClick`, автосохранение `setupAutosave`, сброс `resetSave` для DEV-панели. Связывает модули: передаёт функции ui/render в systems |
 | `config/world.js` | ~40 | `gridConfig`, `ZONES`, `ROAD_COLS/ROWS`, `WATER_ZONE`, `FOREST_ZONE`, `getBiome`, `getOwnerType` |
 | `config/parcels.js` | ~40 | `PARCELS`, `getParcelForTile` |
 | `config/buildings.js` | ~20 | `BUILDINGS`, `getBuildingAt` |
@@ -30,11 +30,13 @@
 | `config/depth.js` | ~20 | `DEPTH` — слои отрисовки: добавки к `x + y` (`TILE`, `CROP`, `BUILDING`, `BUILDING_LABEL`, `FARMER`, `SIGN`, `FLOATING_TEXT`) и слои поверх мира (`CADASTRE`, `HOVER`, `TOOL_LABEL`) |
 | `config/engine.js` | ~10 | `ENGINE.fpsLimit` — ограничение FPS в конфиге Phaser (60; история с 62 — B23) |
 | `config/time.js` | ~15 | `TIME` — масштаб времени (`scale` = 60: 1 реальная с на ×1 = 1 игровая минута), потолок шага кадра `maxFrameMs` (250), скорости и прыжок DEV-панели; `SECONDS_PER_HOUR`, `SECONDS_PER_DAY` |
+| `config/save.js` | ~10 | `SAVE` — версия формата сохранения, ключи localStorage (`farm-project.save`, резерв `farm-project.save.backup`), интервал автосохранения `autosaveMs` (30 с) |
 | `config/farmer.js` | ~5 | `FARMER.speed` — скорость ходьбы фермера в px/с (до км/ч, этап 6) |
 | `config/cells.js` | ~30 | `CELL` — состояния клетки, `CELL_TEXTURE` — текстура земли по состоянию (сухая / политая), `getCellTextureKey(cell)` |
 | `state/gameState.js` | ~50 | Объект `state` (всё изменяемое состояние игры) и создание `farmGrid` |
 | `core/iso.js` | ~25 | `getTileCoords`, `getTileCenterWorld` — математика координат |
-| `systems/farming.js` | ~185 | `executeTileAction` (вся логика инструментов); рост: `updateGrowth()` (тик из `update()` по индексу растущих клеток `growing`), `getGrowthDelay` (время стадии в игровых секундах с учётом полива), `removeCrop` (убирает посадку и из индекса) |
+| `systems/farming.js` | ~195 | `executeTileAction` (вся логика инструментов); рост: `updateGrowth()` (тик из `update()` по индексу растущих клеток `growing`), `rebuildGrowing()` (индекс заново по `farmGrid` — после загрузки), `getGrowthDelay` (время стадии в игровых секундах с учётом полива), `removeCrop` (убирает посадку и из индекса) |
+| `systems/save.js` | ~240 | Сохранение без Phaser: `loadGame()` (чтение → перевод старых версий `MIGRATIONS` → проверка → применение к `state` и `PARCELS`; испорченное — в резерв), `saveGame()`, `deleteSave()`. Подробности — «Сохранение» ниже |
 | `systems/clock.js` | ~60 | Игровые часы без Phaser: `tick(nowMs)` из `update()` (сам считает реальное время между кадрами), `advance(realDeltaMs)`, `setSpeed`, `setHidden` (автопауза), `skip(gameSeconds)`, `getGameTime`, `getEffectiveSpeed`, `getDayTime` (день и чч:мм вычисляются из `gameTime`). Значения — в `state.clock` |
 | `systems/character.js` | ~40 | `moveFarmerToAndExecute`, `updateFarmerMovement(scene, delta)` (шаг движения из `update()`: `FARMER.speed × delta`, не зависит от FPS) |
 | `systems/camera.js` | ~45 | `setupCameraControls`: перетаскивание, зум колесом, клик по клетке |
@@ -43,7 +45,7 @@
 | `render/cadastre.js` | ~65 | Кадастровый слой (`renderCadastralOverlay`, `clearCadastralOverlay`) и таблички «продаётся» (`renderParcelSigns`) |
 | `ui/hud.js` | ~200 | Объект `ui`, `createUI`, `repositionUI`, `updateInventoryUI`, `showWarning`, `spawnFloatingText`, `setTool`, `selectCrop`, `toggleGameDevMode`, `toggleCadastralLayer`, `isPointerOverUI`, `updatePlayerToolLabel` |
 | `ui/modals.js` | ~150 | Окна `openShopModal`, `openMarketModal`, `openParcelPurchaseModal`, `closeModal`, `isModalOpen`; общая основа окна `createModal` (затемнение, панель, заголовок, кнопка закрытия) |
-| `ui/devPanel.js` | ~190 | DEV-панель (`createDevPanel(scene, { setSpeed, skipTime, getDayTime })`, `toggleDevPanel`): FPS, число объектов, игровое время и скорость (пауза / ×1 / ×10 / ×60), «+1 игровой час», +монеты, сброс сохранения. Функции часов передаёт `main.js` (ui не импортирует systems). **HTML поверх canvas**, а не объекты Phaser; стили `#dev-panel`, `#dev-toggle` — в `index.html`. Пока скрыта, обработчик кадра (`scene.events 'update'`) снят |
+| `ui/devPanel.js` | ~195 | DEV-панель (`createDevPanel(scene, { setSpeed, skipTime, getDayTime }, { resetSave })`, `toggleDevPanel`): FPS, число объектов, игровое время и скорость (пауза / ×1 / ×10 / ×60), «+1 игровой час», +монеты, сброс сохранения (с подтверждением). Функции часов и сброса передаёт `main.js` (ui не импортирует systems). **HTML поверх canvas**, а не объекты Phaser; стили `#dev-panel`, `#dev-toggle` — в `index.html`. Пока скрыта, обработчик кадра (`scene.events 'update'`) снят |
 | `ui/theme.js` | ~60 | Тема интерфейса: `COLORS` (цвета панелей, кнопок, заголовков), `MODAL` (затемнение и панели окон), `TEXT` (стили надписей, в том числе подписи здания для `main.js`), `BUTTON` (стили кнопок). Новые цвета и стили интерфейса — сюда |
 
 ### Направление зависимостей
@@ -64,14 +66,14 @@ main            → всё
   - `initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderCell, open*Modal })` — `main.js` передаёт в `systems/farming.js` функции интерфейса и отрисовки;
   - `setupCameraControls(scene, { isPointerOverUI, isModalOpen, onTileClick })` — камера не знает, что делает клик по клетке;
   - `renderParcelSigns(scene, onSignClick)` — клик по табличке открывает окно покупки, его передаёт вызывающий;
-  - `createDevPanel(scene, { setSpeed, skipTime, getDayTime })` — DEV-панель управляет часами через функции из `main.js`.
+  - `createDevPanel(scene, { setSpeed, skipTime, getDayTime }, { resetSave })` — DEV-панель управляет часами и сбрасывает сохранение через функции из `main.js`.
 
 ### Состояние
 - **`state`** (`state/gameState.js`) — всё, что меняется во время игры: `money`, `gameMode`, `currentTool`, `selectedCropType`, `isCadastralLayerActive`, `inventory`, `farmGrid`, `clock` (`gameTime` — игровые секунды с начала игры, `speed` — выбранная скорость, 0 — пауза), `player` (фермер). Импортированную переменную в ES-модуле нельзя переприсвоить, а поле объекта можно: `state.money -= 10` работает из любого модуля. Новые изменяемые значения добавлять сюда же.
 - **Новое окно** строится через `createModal(scene, { width, height, theme, title, titleY, closeY, … }, container => { … })` в `ui/modals.js`: она закрывает прежнее окно, строит затемнение, панель и заголовок, вызывает переданную функцию (та добавляет содержимое в `container`), последней добавляет кнопку закрытия — она всегда поверх содержимого — и запоминает окно в `uiGroup` и `ui.activeModalContainer`.
 - **`ui`** (`ui/hud.js`) — ссылки на объекты интерфейса (`statusText`, `inventoryText`, `warningText`, кнопки, `toolbarButtons`, `cropSubmenuGroup`, `playerToolLabel`, `activeModalContainer`).
 - Графика слоёв живёт внутри своего модуля: `hoverGraphics` — `render/board.js`, `cadastralGraphics` и таблички — `render/cadastre.js`, состояние перетаскивания — `systems/camera.js`.
-- Исключения, оставшиеся от прототипа: `gridConfig.originX` выставляется в `create()` по ширине экрана; `parcel.owner` в `PARCELS` меняется при покупке участка. При сохранении игры владельцев участков придётся сохранять отдельно.
+- Исключения, оставшиеся от прототипа: `gridConfig.originX` выставляется в `create()` по ширине экрана; `parcel.owner` в `PARCELS` меняется при покупке участка — в сохранение идёт отдельно, списком `ownedParcels`.
 
 ### Клетка `state.farmGrid[y][x]`
 `state` — одно из `CELL` (`config/cells.js`: `GRASS`, `PLOWED`, `CULTIVATED`, `STUBBLE`, `HARVESTED_BED`; числа — только там, в коде пишутся имена), `owner`, `parcelId`, `biome`, `building`, `isBuilding`, `isWatered`, `crop`, ссылки на спрайты `tileSprite`, `cropSprite`.
@@ -81,7 +83,17 @@ main            → всё
 - Один тик в `update()` (`main.js`): `tickClock(time)` → `updateGrowth()`. Часы берут отметку кадра `time`, а не `delta`: Phaser сглаживает `delta` и вне фокуса режет его до 16,7 мс. Шаг кадра ≤ `TIME.maxFrameMs`.
 - Автопауза: `main.js` слушает `visibilitychange` и вызывает `setHidden(document.hidden)`. Флаг скрытия — в `systems/clock.js` (не в `state`, в сохранение не идёт), ручная скорость `state.clock.speed` им не меняется — поэтому ручная пауза после возврата остаётся. При смене видимости отсчёт кадра сбрасывается, и время скрытия не засчитывается даже частично.
 - Сроки — только в игровом времени: `scene.time` остаётся для эффектов интерфейса (скрыть предупреждение, всплывающий текст), не для правил игры.
-- Индекс растущих клеток `growing` (`systems/farming.js`) — производные данные: в сохранение не идёт, при загрузке собирается заново из `farmGrid` (клетки с `crop.nextStageAt !== null`).
+- Индекс растущих клеток `growing` (`systems/farming.js`) — производные данные: в сохранение не идёт, при загрузке собирается заново из `farmGrid` (`rebuildGrowing()`, клетки с `crop.nextStageAt !== null`).
+
+### Сохранение
+- `systems/save.js`, без Phaser. Один ключ localStorage `SAVE.key`, значение — JSON `{ version, savedAt, data }`; `savedAt` — реальное время, только для информации.
+- `data`: `money`, `inventory` (`seeds`, `harvest`), `clock.gameTime`, `player` (`gridX`, `gridY`), `ownedParcels` (id участков игрока), `cells` — только клетки не в состоянии по умолчанию (не трава, полита или с посадкой): `{ x, y, state, watered, crop: { type, stage, nextStageAt } | null }`; `maxStage` при загрузке берётся из `CROPS`.
+- Не сохраняются: спрайты и объекты Phaser; производное (владелец, биом, здание клетки — из конфигов и `ownedParcels`; индекс `growing`); выбор в интерфейсе (`currentTool`, `selectedCropType`, `gameMode`, `isCadastralLayerActive`); путь фермера (`isMoving`, `pendingAction`); `clock.speed` — после загрузки всегда ×1.
+- **Загрузка — до `new Phaser.Game`** (`main.js`): `loadGame()` правит `state` и `PARCELS`, затем `rebuildGrowing()`; `create()` выставляет владельцев клеток по `PARCELS` (`getOwnerType`), ставит таблички на непроданные участки, `renderBoard()` рисует поле. Отдельной перерисовки после загрузки не нужно.
+- Загрузка в два шага: `readSave` разбирает и проверяет всё (числа, координаты в сетке, `CELL`, культура из `CROPS`, стадия, срок) и только потом `applyData` пишет в `state`. Ошибка на любом шаге — в `state` ничего не попадает, строка перекладывается в `SAVE.backupKey` (прежний резерв заменяется), игра стартует новой, `main.js` показывает предупреждение. Не удалось отложить в резерв — данные остаются в основном ключе, автосохранение выключено, чтобы их не затереть.
+- **Версии формата.** Сменился формат `data` — поднять `SAVE.version` и добавить в `MIGRATIONS` перевод с прежней версии (`MIGRATIONS[n](save)` → сохранение версии n + 1). Сохранение новее игры или без перевода — как испорченное (в резерв).
+- Автосохранение (`setupAutosave` в `main.js`): `visibilitychange` → скрыта, `pagehide`, `setInterval` раз в `SAVE.autosaveMs`, пока игра видна. Все обращения к localStorage — в `try/catch`; первая неудачная запись подряд — одно предупреждение игроку.
+- Сброс (DEV): `deleteSave()` удаляет ключ и выключает запись до перезагрузки (иначе `pagehide` при перезагрузке запишет игру обратно), затем `location.reload()`.
 
 ### 2.5D-спрайты
 - Исходники: `art/blender/*.py` (одна модель = один скрипт, общие камера/свет/материалы — `iso_common.py`).
@@ -107,9 +119,8 @@ main            → всё
 
 ### Известные слабые места
 - `isPointerOverUI()` проверяет высоту экрана жёсткими числами (B5, B17).
-- Нет сохранения.
 
 ## Целевая структура (этап 0) — ✅ выполнено
 Разбиение на ES-модули без сборщика сделано (см. «Сейчас» и DECISIONS «ES-модули без сборщика»). Из прежнего плана файлы появятся вместе со своими задачами, пустых заготовок нет:
-- `state/save.js` — сохранение и загрузка (этап 0);
+- ~~`state/save.js`~~ — сохранение сделано в `systems/save.js` (логика чтения, проверки и записи, а не состояние);
 - `systems/economy.js`, `ui/toolbar.js`, `ui/modals/*.js` — когда модули `farming`, `hud`, `modals` станут слишком большими.

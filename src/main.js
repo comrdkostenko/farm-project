@@ -7,13 +7,15 @@ import { BUILDINGS, getBuildingAt } from './config/buildings.js';
 import { TILE_PALETTE } from './config/palette.js';
 import { DEPTH } from './config/depth.js';
 import { ENGINE } from './config/engine.js';
+import { SAVE } from './config/save.js';
 import { getTileCoords, getTileCenterWorld } from './core/iso.js';
 import { state } from './state/gameState.js';
 import { BUILD_CANVAS_W, BUILD_CANVAS_H, BUILD_ORIGIN_Y, generateTexture, drawIsoTile, drawWaterTile, drawForestTile,
          drawBuilding2x2, generateCropTextures, generateFarmerTexture, generateSignTexture } from './render/textures.js';
 import { renderBoard, renderCell, createHoverGraphics, updateHover } from './render/board.js';
 import { createCadastralGraphics, renderParcelSigns } from './render/cadastre.js';
-import { initFarming, executeTileAction, updateGrowth } from './systems/farming.js';
+import { initFarming, executeTileAction, updateGrowth, rebuildGrowing } from './systems/farming.js';
+import { loadGame, saveGame, deleteSave } from './systems/save.js';
 import { tick as tickClock, setSpeed, setHidden, skip as skipTime, getDayTime } from './systems/clock.js';
 import { moveFarmerToAndExecute, updateFarmerMovement } from './systems/character.js';
 import { setupCameraControls } from './systems/camera.js';
@@ -60,6 +62,11 @@ function loadSprites() {
 // Окно видно, но не в фокусе — время идёт (DECISIONS 2026-12-15 «Время идёт только в открытой игре»).
 document.addEventListener('visibilitychange', () => setHidden(document.hidden));
 setHidden(document.hidden);
+
+// Сохранение загружается до старта Phaser: create() выставит владельцев клеток по купленным
+// участкам и нарисует поле и таблички уже по загруженному state. Индекс роста — заново.
+const loadResult = loadGame();
+rebuildGrowing();
 
 let game;
 loadSprites().then(() => { game = new Phaser.Game(config); });
@@ -167,7 +174,7 @@ function create() {
     scene.worldGroup.add(state.player.sprite);
 
     createUI(scene);
-    createDevPanel(scene, { setSpeed, skipTime, getDayTime });
+    createDevPanel(scene, { setSpeed, skipTime, getDayTime }, { resetSave });
 
     // Камеры
     scene.mainCam = scene.cameras.main;
@@ -190,14 +197,45 @@ function create() {
     renderBoard();
     updateInventoryUI();
 
-    const startX = gridConfig.originX + (8 - 8) * (gridConfig.tileWidth / 2);
-    const startY = gridConfig.originY + (8 + 8) * (gridConfig.tileHeight / 2);
+    // Камера — на фермера (после загрузки он может стоять не на стартовой клетке)
+    const startX = gridConfig.originX + (state.player.gridX - state.player.gridY) * (gridConfig.tileWidth / 2);
+    const startY = gridConfig.originY + (state.player.gridX + state.player.gridY) * (gridConfig.tileHeight / 2);
     scene.mainCam.centerOn(startX, startY);
+
+    setupAutosave(scene);
+    if (loadResult.status === 'broken') {
+        showWarning(scene, loadResult.backedUp
+            ? '⚠️ Сохранение повреждено или несовместимо — начата новая игра. Старые данные отложены в резерв.'
+            : '⚠️ Сохранение повреждено — начата новая игра. Отложить его не удалось, автосохранение выключено.');
+    } else if (loadResult.status === 'unavailable') {
+        showWarning(scene, '⚠️ Браузер не даёт сохранять игру — прогресс не сохранится.');
+    }
 
     scene.scale.on('resize', (gameSize) => {
         scene.uiCam.setSize(gameSize.width, gameSize.height);
         repositionUI(scene, gameSize.width, gameSize.height);
     });
+}
+
+// Автосохранение: при скрытии игры (Android может закрыть свёрнутое приложение — DECISIONS 2026-12-15),
+// при уходе со страницы (pagehide: закрытие вкладки, перезагрузка) и раз в SAVE.autosaveMs.
+// Пока игра скрыта, часы стоят и менять нечего — по таймеру не пишем.
+function setupAutosave(scene) {
+    const autosave = () => {
+        if (saveGame().firstFailure) {
+            showWarning(scene, '⚠️ Не удалось сохранить игру: память браузера недоступна или заполнена.');
+        }
+    };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
+    window.addEventListener('pagehide', autosave);
+    setInterval(() => { if (!document.hidden) autosave(); }, SAVE.autosaveMs);
+}
+
+// DEV-панель «Сбросить сохранение»: удалить и перезапустить игру. false — удалить не удалось.
+function resetSave() {
+    if (!deleteSave()) return false;
+    window.location.reload();
+    return true;
 }
 
 // Клик по клетке (не по интерфейсу и не конец перетаскивания) — вызывает systems/camera.js

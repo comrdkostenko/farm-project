@@ -17,6 +17,7 @@ const ADD_MONEY = 100;
 const dev = {
     scene: null,
     clock: null,            // функции часов из main.js: { setSpeed, skipTime, getDayTime } (ui не импортирует systems)
+    save: null,             // функции сохранения из main.js: { resetSave }
     root: null,             // <div id="dev-panel">
     fields: {},             // элементы, в которые пишутся цифры
     visible: false,
@@ -27,9 +28,10 @@ const dev = {
     history: []             // [{ fps, worst }] последних окон — на 5 с
 };
 
-export function createDevPanel(scene, clock) {
+export function createDevPanel(scene, clock, save) {
     dev.scene = scene;
     dev.clock = clock;
+    dev.save = save;
     dev.root = buildPanel();
     document.body.appendChild(dev.root);
 
@@ -121,9 +123,10 @@ function addMoney() {
     updateInventoryUI();
 }
 
-// Заглушка: сохранения пока нет (задача «Сохранение и загрузка» в ROADMAP, этап 0)
+// Удалить сохранение и перезапустить игру (сама перезагрузка — в main.js). Резерв не трогается.
 function resetSave() {
-    showWarning(dev.scene, '🛠️ Сохранения ещё нет — сбрасывать нечего');
+    if (!window.confirm('Удалить сохранение и начать новую игру?')) return;
+    if (!dev.save.resetSave()) showWarning(dev.scene, '⚠️ Не удалось удалить сохранение (память браузера недоступна)');
 }
 
 function resetMeasure() {
