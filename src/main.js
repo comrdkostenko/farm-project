@@ -6,12 +6,13 @@ import { getParcelForTile } from './config/parcels.js';
 import { BUILDINGS, getBuildingAt } from './config/buildings.js';
 import { TILE_PALETTE } from './config/palette.js';
 import { DEPTH } from './config/depth.js';
+import { ENGINE } from './config/engine.js';
 import { getTileCoords, getTileCenterWorld } from './core/iso.js';
 import { state } from './state/gameState.js';
 import { BUILD_CANVAS_W, BUILD_CANVAS_H, BUILD_ORIGIN_Y, generateTexture, drawIsoTile, drawWaterTile, drawForestTile,
          drawBuilding2x2, generateCropTextures, generateFarmerTexture, generateSignTexture } from './render/textures.js';
-import { renderBoard, createHoverGraphics, clearHover, drawHover } from './render/board.js';
-import { createCadastralGraphics, renderCadastralOverlay, renderParcelSigns } from './render/cadastre.js';
+import { renderBoard, renderCell, createHoverGraphics, updateHover } from './render/board.js';
+import { createCadastralGraphics, renderParcelSigns } from './render/cadastre.js';
 import { initFarming, executeTileAction } from './systems/farming.js';
 import { moveFarmerToAndExecute, updateFarmerMovement } from './systems/character.js';
 import { setupCameraControls } from './systems/camera.js';
@@ -22,7 +23,7 @@ import { createDevPanel } from './ui/devPanel.js';
 import { TEXT } from './ui/theme.js';
 
 // systems/farming.js не импортирует ui и render — передаём нужные функции
-initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderBoard,
+initFarming({ showWarning, spawnFloatingText, updateInventoryUI, renderCell,
               openShopModal, openMarketModal, openParcelPurchaseModal });
 
 const config = {
@@ -31,6 +32,7 @@ const config = {
     height: window.innerHeight,
     parent: 'game-container',
     backgroundColor: '#111a10',
+    fps: { limit: ENGINE.fpsLimit }, // почему не 60 — в config/engine.js (B23)
     scale: {
         mode: Phaser.Scale.RESIZE,
         autoCenter: Phaser.Scale.CENTER_BOTH
@@ -212,23 +214,19 @@ function onTileClick(scene, x, y) {
     }
 }
 
-function update() {
+function update(time, delta) {
     const scene = this;
     const pointer = scene.input.activePointer;
 
-    clearHover();
-
-    updateFarmerMovement(scene);
+    updateFarmerMovement(scene, delta);
 
     updatePlayerToolLabel();
 
+    // Клетка под курсором считается каждый кадр (камера могла сдвинуться), рамка рисуется только при смене клетки
+    let tile = null;
     if (!isPointerOverUI(pointer)) {
         const worldPoint = scene.mainCam.getWorldPoint(pointer.x, pointer.y);
-        const tile = getTileCoords(worldPoint.x, worldPoint.y);
-        if (tile) drawHover(tile);
+        tile = getTileCoords(worldPoint.x, worldPoint.y);
     }
-
-    if (state.isCadastralLayerActive) {
-        renderCadastralOverlay(scene);
-    }
+    updateHover(tile);
 }

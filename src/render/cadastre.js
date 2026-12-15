@@ -18,6 +18,7 @@ export function clearCadastralOverlay() {
     cadastralGraphics.clear();
 }
 
+// Рисуется не каждый кадр, а при включении карты (ui/hud.js) и после покупки участка (ui/modals.js)
 export function renderCadastralOverlay(scene) {
     cadastralGraphics.clear();
 

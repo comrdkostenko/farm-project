@@ -4,7 +4,7 @@ import { DEPTH } from '../config/depth.js';
 import { TOOLS, toolLabel } from '../config/tools.js';
 import { getTileCenterWorld } from '../core/iso.js';
 import { state } from '../state/gameState.js';
-import { clearCadastralOverlay } from '../render/cadastre.js';
+import { clearCadastralOverlay, renderCadastralOverlay } from '../render/cadastre.js';
 import { COLORS, TEXT, BUTTON } from './theme.js';
 
 // Ссылки на объекты интерфейса: создаются в createUI() (окна — в ui/modals.js)
@@ -182,6 +182,8 @@ export function toggleCadastralLayer(scene) {
     state.isCadastralLayerActive = !state.isCadastralLayerActive;
     if (state.isCadastralLayerActive) {
         ui.cadastralToggleBtn.setText('🗺️ Карта: ВКЛ').setBackgroundColor(COLORS.mapOn);
+        // Контуры рисуются один раз; после покупки участка их перерисовывает окно покупки (ui/modals.js)
+        renderCadastralOverlay(scene);
         showWarning(scene, '🗺️ Карта земель включена. Нажмите на любой участок, чтобы посмотреть его или купить.');
     } else {
         ui.cadastralToggleBtn.setText('🗺️ Карта: ВЫКЛ').setBackgroundColor(COLORS.mapOff);
