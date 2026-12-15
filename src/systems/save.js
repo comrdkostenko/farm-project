@@ -6,7 +6,9 @@
 // производные данные (владелец, биом и здание клетки — из конфигов и купленных участков;
 // индекс растущих клеток — systems/farming.js, rebuildGrowing), выбор в интерфейсе
 // (инструмент, культура, режим, карта) и скорость часов — после загрузки всегда ×1.
-// Испорченное или несовместимое сохранение не стирается, а перекладывается в SAVE.backupKey.
+// Испорченное сохранение не стирается, а перекладывается в SAVE.backupKey. Сохранение от более
+// новой версии игры не трогается вовсе (это прогресс игрока, его прочитает новая версия) — запись выключается.
+// Две вкладки с игрой: дальше пишет та, что записала последней, в остальных запись выключается (watchOtherTabs).
 import { SAVE } from '../config/save.js';
 import { CROPS } from '../config/crops.js';
 import { CELL } from '../config/cells.js';
@@ -22,14 +24,19 @@ const CELL_STATES = new Set(Object.values(CELL));
 
 // Состояние самого модуля (не игры) — в сохранение не идёт
 const runtime = {
-    disabled: false, // запись выключена: сохранение сброшено (до перезагрузки) или испорченное не удалось отложить в резерв
-    failed: false    // прошлая запись не удалась — повторно игрока не предупреждаем
+    disabled: false, // запись выключена до перезагрузки: сохранение сброшено, испорченное не удалось отложить в резерв,
+                     // сохранение новее игры или игра пишет в другой вкладке
+    failed: false,   // прошлая запись не удалась — повторно игрока не предупреждаем
+    lastData: null   // JSON данных последней записи (или загрузки): не изменилось — не пишем
 };
+
+// Сохранение сделано более новой версией игры: оно не испорчено, этой версии просто непонятно
+class NewerSaveError extends Error {}
 
 // Загрузка при старте игры, до create(): тогда create() сам выставит владельцев клеток
 // по купленным участкам, а renderBoard() нарисует поле.
 // Возвращает { status }: 'none' — сохранения нет, 'loaded', 'broken' (+ reason, backedUp),
-// 'unavailable' — localStorage недоступен (запрещён в браузере).
+// 'newer' (+ reason) — сохранение от более новой версии игры, 'unavailable' — localStorage недоступен.
 export function loadGame() {
     let raw;
     try {
@@ -45,22 +52,35 @@ export function loadGame() {
     try {
         data = readSave(raw);
     } catch (e) {
+        if (e instanceof NewerSaveError) {
+            // Не в резерв и не перезаписывать: новая версия игры загрузит его как есть
+            console.warn('[сохранение] не загружено, запись выключена:', e.message);
+            runtime.disabled = true;
+            return { status: 'newer', reason: e.message };
+        }
         console.warn('[сохранение] не загружено, начата новая игра:', e.message);
         const backedUp = moveToBackup(raw);
         if (!backedUp) runtime.disabled = true; // иначе автосохранение затрёт единственную копию
         return { status: 'broken', reason: e.message, backedUp };
     }
     applyData(data);
+    runtime.lastData = JSON.stringify(collectData());
     return { status: 'loaded' };
 }
 
 // Запись текущей игры. Возвращает { ok, firstFailure }: firstFailure — запись не удалась
 // впервые подряд (предупредить игрока один раз, а не каждые 30 с).
+// Данные не изменились с прошлой записи — не пишем: скрытая вкладка (часы стоят) при закрытии
+// не затрёт то, что за это время записала другая вкладка.
 export function saveGame() {
     if (runtime.disabled) return { ok: false, firstFailure: false };
     try {
-        const save = { version: SAVE.version, savedAt: new Date().toISOString(), data: collectData() };
+        const data = collectData();
+        const dataJson = JSON.stringify(data);
+        if (dataJson === runtime.lastData) return { ok: true, firstFailure: false };
+        const save = { version: SAVE.version, savedAt: new Date().toISOString(), data };
         localStorage.setItem(SAVE.key, JSON.stringify(save));
+        runtime.lastData = dataJson;
         runtime.failed = false;
         return { ok: true, firstFailure: false };
     } catch (e) {
@@ -82,6 +102,19 @@ export function deleteSave() {
     }
     runtime.disabled = true;
     return true;
+}
+
+// Другая вкладка с игрой записала или удалила сохранение (событие storage приходит только
+// в остальные вкладки того же сайта, не в ту, что пишет). Дальше пишет только она: здесь запись
+// выключается до перезагрузки, иначе вкладки по очереди затирали бы прогресс друг друга.
+// onOtherTab вызывается один раз; если запись здесь уже выключена — не вызывается.
+export function watchOtherTabs(onOtherTab) {
+    window.addEventListener('storage', (e) => {
+        if (e.storageArea !== localStorage || e.key !== SAVE.key || runtime.disabled) return;
+        runtime.disabled = true;
+        console.warn('[сохранение] игра записана в другой вкладке — здесь запись выключена');
+        onOtherTab();
+    });
 }
 
 // --- Сбор данных из state ---
@@ -113,11 +146,12 @@ function collectData() {
 // --- Чтение и проверка ---
 
 // Разбор строки из localStorage. Любая ошибка — исключение: загрузка целиком отменяется,
-// в state ничего не попадает (проверка идёт до applyData).
+// в state ничего не попадает (проверка идёт до applyData). Испорченные данные — Error (check),
+// данные более новой версии игры — NewerSaveError (checkKnown).
 function readSave(raw) {
     let save = JSON.parse(raw);
     check(isObject(save) && Number.isInteger(save.version), 'нет номера версии');
-    check(save.version <= SAVE.version, `версия ${save.version} новее игры (${SAVE.version})`);
+    checkKnown(save.version <= SAVE.version, `версия ${save.version} новее игры (${SAVE.version})`);
     while (save.version < SAVE.version) {
         const migrate = MIGRATIONS[save.version];
         check(migrate, `нет перевода с версии ${save.version}`);
@@ -147,10 +181,12 @@ function checkData(d) {
     };
 }
 
-// Счётчики по культурам: известные культуры — целые ≥ 0, отсутствующие остаются как в новой игре,
-// неизвестные ключи пропускаются
+// Счётчики по культурам: известные культуры — целые ≥ 0, отсутствующие остаются как в новой игре.
+// Культура, которой нет в CROPS, — сохранение более новой версии (там больше культур):
+// пропустить её нельзя, следующая запись потеряла бы её счётчик.
 function checkCounts(obj, what) {
     check(isObject(obj), what);
+    for (const type of Object.keys(obj)) checkKnown(Object.hasOwn(CROPS, type), `${what}: культура ${type}`);
     const out = {};
     for (const type of Object.keys(CROPS)) {
         if (obj[type] === undefined) continue;
@@ -168,7 +204,8 @@ function checkCell(c, i) {
     let crop = null;
     if (c.crop !== null) {
         const cr = c.crop;
-        check(isObject(cr) && typeof cr.type === 'string' && Object.hasOwn(CROPS, cr.type), `${where}: культура`);
+        check(isObject(cr) && typeof cr.type === 'string', `${where}: культура`);
+        checkKnown(Object.hasOwn(CROPS, cr.type), `${where}: культура ${cr.type}`);
         const maxStage = CROPS[cr.type].maxStage; // из конфига, а не из сохранения
         check(Number.isInteger(cr.stage) && cr.stage >= 1 && cr.stage <= maxStage, `${where}: стадия`);
         // Растущая посадка — со сроком конца стадии, созревшая — без
@@ -181,6 +218,10 @@ function checkCell(c, i) {
 
 function check(ok, what) {
     if (!ok) throw new Error(`неверные данные: ${what}`);
+}
+
+function checkKnown(ok, what) {
+    if (!ok) throw new NewerSaveError(`сохранение новее игры: ${what}`);
 }
 
 function isObject(v) {
@@ -218,7 +259,7 @@ function applyData(d) {
     }
 }
 
-// Испорченное сохранение — в резерв (прежний резерв заменяется), основной ключ освобождается.
+// Испорченное сохранение (не более новое — его не трогаем) — в резерв (прежний резерв заменяется), основной ключ освобождается.
 // Если на копию не хватает места — сначала освобождаем основной ключ, потом пишем резерв;
 // не вышло и это — возвращаем данные на место. true — данные лежат в резерве.
 function moveToBackup(raw) {

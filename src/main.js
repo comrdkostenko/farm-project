@@ -15,7 +15,7 @@ import { BUILD_CANVAS_W, BUILD_CANVAS_H, BUILD_ORIGIN_Y, generateTexture, drawIs
 import { renderBoard, renderCell, createHoverGraphics, updateHover } from './render/board.js';
 import { createCadastralGraphics, renderParcelSigns } from './render/cadastre.js';
 import { initFarming, executeTileAction, updateGrowth, rebuildGrowing } from './systems/farming.js';
-import { loadGame, saveGame, deleteSave } from './systems/save.js';
+import { loadGame, saveGame, deleteSave, watchOtherTabs } from './systems/save.js';
 import { tick as tickClock, setSpeed, setHidden, skip as skipTime, getDayTime } from './systems/clock.js';
 import { moveFarmerToAndExecute, updateFarmerMovement } from './systems/character.js';
 import { setupCameraControls } from './systems/camera.js';
@@ -207,6 +207,8 @@ function create() {
         showWarning(scene, loadResult.backedUp
             ? '⚠️ Сохранение повреждено или несовместимо — начата новая игра. Старые данные отложены в резерв.'
             : '⚠️ Сохранение повреждено — начата новая игра. Отложить его не удалось, автосохранение выключено.');
+    } else if (loadResult.status === 'newer') {
+        showWarning(scene, '⚠️ Сохранение сделано более новой версией игры — обновите страницу (Ctrl+F5).\nПока не обновите, прогресс здесь не сохраняется.', SAVE.warningMs);
     } else if (loadResult.status === 'unavailable') {
         showWarning(scene, '⚠️ Браузер не даёт сохранять игру — прогресс не сохранится.');
     }
@@ -220,7 +222,11 @@ function create() {
 // Автосохранение: при скрытии игры (Android может закрыть свёрнутое приложение — DECISIONS 2026-12-15),
 // при уходе со страницы (pagehide: закрытие вкладки, перезагрузка) и раз в SAVE.autosaveMs.
 // Пока игра скрыта, часы стоят и менять нечего — по таймеру не пишем.
+// Игра записана в другой вкладке — здесь запись выключается (watchOtherTabs), одно предупреждение.
 function setupAutosave(scene) {
+    watchOtherTabs(() => {
+        showWarning(scene, '⚠️ Игра открыта в другой вкладке — здесь прогресс больше не сохраняется.\nЗакройте эту вкладку или обновите страницу.', SAVE.warningMs);
+    });
     const autosave = () => {
         if (saveGame().firstFailure) {
             showWarning(scene, '⚠️ Не удалось сохранить игру: память браузера недоступна или заполнена.');

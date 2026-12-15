@@ -12,6 +12,7 @@ export const ui = {
     statusText: null,
     inventoryText: null,
     warningText: null,
+    warningTimer: null,         // таймер, который спрячет предупреждение
     legendText: null,
     topBarBg: null,
     bottomBarBg: null,
@@ -120,9 +121,11 @@ export function updateInventoryUI() {
     );
 }
 
-export function showWarning(scene, text) {
+// durationMs — сколько показывать; таймер прошлого предупреждения снимается, чтобы он не спрятал новое раньше срока
+export function showWarning(scene, text, durationMs = 3500) {
     ui.warningText.setText(text).setVisible(true);
-    scene.time.delayedCall(3500, () => ui.warningText.setVisible(false));
+    if (ui.warningTimer) ui.warningTimer.remove();
+    ui.warningTimer = scene.time.delayedCall(durationMs, () => ui.warningText.setVisible(false));
 }
 
 export function spawnFloatingText(scene, tileX, tileY, text, color) {
